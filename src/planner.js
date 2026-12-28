@@ -97,20 +97,22 @@ function worldText(world, settings) {
 export async function plan({ tools, world, model, settings = {}, log = () => {} }) {
   const fixed = fixedPlan(tools, world);
   if (!model) return { by: 'fixed plan', calls: fixed, tries: 0 };
-  let feedback = '';
+  let feedback = '', best = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const a = await model.json(SYSTEM, `${worldText(world, settings)}\n\nTools:\n${describe(tools)}${feedback}`);
     if (a.error) { log({ attempt, error: a.error }); if (a.final) break; continue; }
     const { calls, bad } = checkPlan(a.value, tools);
     log({ attempt, model: a.model, calls: calls.length, rejected: bad, ...(a.before.length && { failedFirst: a.before }) });
     const missing = tools.filter((t) => !calls.some((c) => c.tool === t.name)).map((t) => t.name);
-    if (calls.length && (!bad.length || attempt === 3)) {
+    if (calls.length > (best?.wrote ?? 0)) {
       // tools the model left out still get a plain call
-      return { by: a.model, tries: attempt, calls: [...calls.map((c) => ({ ...c, by: a.model })), ...fixed.filter((c) => missing.includes(c.tool))].slice(0, MAX_CALLS), filled: missing };
+      best = { wrote: calls.length, by: a.model, tries: attempt, calls: [...calls.map((c) => ({ ...c, by: a.model })), ...fixed.filter((c) => missing.includes(c.tool))].slice(0, MAX_CALLS), filled: missing };
     }
+    if (calls.length && !bad.length) break;
     feedback = `\n\nYour last answer was rejected:\n${bad.slice(0, 10).join('\n')}\nSend the full corrected JSON.`;
   }
-  return { by: 'fixed plan', calls: fixed, tries: 3, fellBack: true };
+  // a model that stops answering doesn't cost us the good calls it already wrote
+  return best ?? { by: 'fixed plan', calls: fixed, tries: 3, fellBack: true };
 }
 
 // Without a model, two plain fixes read from the refusal itself: a path that

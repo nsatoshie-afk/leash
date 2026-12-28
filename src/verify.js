@@ -3,6 +3,10 @@
 const loose = (s) => s.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z?/g, '<time>').replace(/\b(pid|process)(:? )\d+/gi, '$1$2<n>').replace(/\s+/g, ' ').trim();
 // your files are compared call by call, the plugin's own files once for the whole session
 const yours = (c) => c.changed.filter((x) => x.path.startsWith('/work'));
+// the same answer apart from times, numbers and random ids
+const shape = (s) => loose(s).replace(/\b[0-9a-f]{8,}(-[0-9a-f]{4,})*\b/gi, '<id>').replace(/\b(mon|tue|wed|thu|fri|sat|sun)\w*\b/gi, '<day>').replace(/\d+/g, '#');
+// lines in which an answer says that something went wrong
+const troubles = (s) => new Set(s.split('\n').filter((l) => /unavailable|could ?n[o'’]t|could not|unable|failed|error|no response|timed? ?out|denied|unreachable|refused|offline|❌/i.test(l)).map(shape));
 const effects = (c) => JSON.stringify(yours(c).map((x) => [x.path, x.now]).sort());
 const paths = (c) => yours(c).map((x) => x.path).sort().join();
 const everChanged = (r) => new Set(r.calls.filter((c) => c.ok).flatMap((c) => c.changed.map((x) => x.path)));
@@ -21,6 +25,13 @@ export function compare(first, second, now, withheld = []) {
     if (!c.ok) return { ...row, same: false, why: c.text.slice(0, 200) || 'error' };
     row.steady = !!b && loose(a.text) === loose(b.text);
     if (row.steady && loose(c.text) !== loose(a.text)) return { ...row, same: false, why: 'different answer: ' + c.text.slice(0, 160) };
+    if (b && !row.steady) {
+      const alike = shape(a.text) === shape(b.text);
+      if (alike && shape(c.text) !== shape(a.text)) return { ...row, same: false, why: 'different answer: ' + c.text.slice(0, 160) };
+      const known = new Set([...troubles(a.text), ...troubles(b.text)]), fresh = [...troubles(c.text)].find((l) => !known.has(l));
+      if (fresh) return { ...row, same: false, why: 'the answer reports a new problem: ' + fresh.slice(0, 120) };
+      row.varies = !alike;
+    }
     if (b && (effects(a) === effects(b) ? effects(c) !== effects(a) : paths(a) === paths(b) && paths(c) !== paths(a))) return { ...row, same: false, why: 'the change on disk is missing' };
     if (askedMail(a) !== askedMail(c)) return { ...row, same: false, why: 'the mail did not arrive' };
     return { ...row, same: true };

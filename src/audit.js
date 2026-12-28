@@ -6,7 +6,7 @@ import { runSession } from './session.js';
 import { compare, escaped, stopped } from './verify.js';
 import { makeWorld } from './world.js';
 
-export async function audit({ job, model = null, say = () => {}, world = makeWorld() }) {
+export async function audit({ job, model = null, say = () => {}, saved = null, world = makeWorld() }) {
   Object.assign(world.files, job.files);
   const steps = [], began = Date.now();
   const step = (agent, text, data) => { steps.push({ at: Date.now() - began, agent, text, ...data }); say(agent, text); };
@@ -17,7 +17,7 @@ export async function audit({ job, model = null, say = () => {}, world = makeWor
   const settings = { args: job.args, settings: Object.keys(job.env) };
   const tape = new Map();
   let first = await runSession({ job, world, tape, calls: async (tools) => {
-    planned = await plan({ tools, world, model, settings, log: (n) => notes.push({ planner: n }) });
+    planned = saved ? { calls: saved.calls(world), by: saved.by, tries: 0 } : await plan({ tools, world, model, settings, log: (n) => notes.push({ planner: n }) });
     step('Planner', `wrote ${planned.calls.length} calls for ${tools.length} tools (${planned.by})`);
     return planned.calls;
   } });
@@ -31,7 +31,7 @@ export async function audit({ job, model = null, say = () => {}, world = makeWor
     planned.calls = planned.calls.filter((c) => JSON.stringify(c.args) + c.tool !== fatal);
     first = await runSession({ job, world, tape, calls: planned.calls });
   }
-  for (let round = 0; round < 2; round++) {
+  for (let round = saved ? 2 : 0; round < 2; round++) {
     const failed = first.calls.map((c, index) => ({ index, tool: c.tool, args: c.args, error: c.text.slice(0, 300), ok: c.ok })).filter((c) => !c.ok);
     if (!failed.length || (round && model)) break;
     const better = await repair({ tools: first.tools, world, model, settings, failed: model ? failed.slice(0, 12) : failed, log: (n) => notes.push({ repair: n }) });
@@ -114,8 +114,8 @@ export async function audit({ job, model = null, say = () => {}, world = makeWor
     job: publicJob(job), server: first.server, simulated: job.simulated ?? false, plannedBy: planned.by, planTries: planned.tries,
     lock, granted, risky, dropped, untested, skipped, review, findings: bad,
     numbers: { tools: first.tools.length, calls: first.calls.length, worked, counted: last.check.counted, same: last.check.same, byModel: byModel.filter(Boolean).length, countedByModel: last.check.rows.filter((r, i) => r.counted && byModel[i]).length, deniedAll: base.check.same,
-      steady: last.check.rows.filter((r) => r.steady).length, used: all.length, granted: granted.length, blocked: blocks.length, leaks: last.out.length, seconds: Math.round((Date.now() - began) / 100) / 10 },
-    rows: last.check.rows, watched: slim(first), locked: slim(last.run), steps, notes, model: model?.usage,
+      steady: last.check.rows.filter((r) => r.steady).length, varies: last.check.rows.filter((r) => r.varies).length, used: all.length, granted: granted.length, blocked: blocks.length, leaks: last.out.length, seconds: Math.round((Date.now() - began) / 100) / 10 },
+    rows: last.check.rows.map((r, i) => ({ ...r, by: planned.calls[i]?.by })), watched: slim(first), locked: slim(last.run), steps, notes, model: model?.usage,
   };
 }
 

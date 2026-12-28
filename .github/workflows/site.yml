@@ -7,6 +7,7 @@ on:
       fresh: { description: Run the test drives again, type: boolean, default: true }
       only: { description: 'Only plugins whose id holds this text', type: string, default: '' }
       missing: { description: Skip plugins an AI model already planned, type: boolean, default: true }
+      replay: { description: 'Run the saved calls again, no new AI requests', type: boolean, default: false }
       budget: { description: Most AI requests for each plugin, type: string, default: '5' }
   push:
     branches: [main]
@@ -44,9 +45,10 @@ jobs:
         with: { node-version: 22 }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap strace iproute2 openssl
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: node audit-all.js "$ID" --out results
+      - run: node audit-all.js "$ID" --out results ${REPLAY:+--replay}
         env:
           ID: ${{ matrix.id }}
+          REPLAY: ${{ inputs.replay && '1' || '' }}
           LEASH_LLM_MAX_REQUESTS: ${{ inputs.budget }}
           LEASH_LLM_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       - uses: actions/upload-artifact@v4
