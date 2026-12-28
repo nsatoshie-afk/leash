@@ -84,7 +84,16 @@ export async function audit({ job, model = null, say = () => {}, saved = null, w
         if (u.check.ok) { last = u; dropped.push(g); granted = granted.filter((x) => x !== g); } else g.proof = reasons(u);
       }
     }
-    for (const g of granted.filter((x) => x.type === 'file' && x.mode === 'write')) {
+    // a site that gets the text you typed, while every tool still works without it, is your decision
+    const typed = (g) => first.events.some((e) => e.kind === 'http' && e.host === g.host && e.port === g.port && e.planted?.some((p) => p.id === 'your text'));
+    for (const g of granted.filter((x) => x.type === 'host' && typed(x))) {
+      const rest = granted.filter((x) => x !== g), t = await replay(rest), broken = t.check.rows.filter((r) => r.counted && !r.same);
+      if (!broken.length || broken.length * 2 > t.check.counted || broken.some((r) => !r.soft)) continue;
+      g.risk = `got the text you typed, but every tool still works without it. Only a line in the answer of ${[...new Set(broken.map((r) => r.tool))].join(' and ')} changes`;
+      risky.push(g); granted = rest; last = t;
+      step('Locksmith', `your decision: ${g.name} ${g.risk}`);
+    }
+    if (last.check.ok) for (const g of granted.filter((x) => x.type === 'file' && x.mode === 'write')) {
       const next = granted.map((x) => (x === g ? { ...g, mode: 'read' } : x)), ro = await replay(next);
       if (ro.check.ok) { granted = next; last = ro; }
     }

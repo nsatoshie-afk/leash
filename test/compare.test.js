@@ -17,3 +17,7 @@ test('when answers vary, a problem that only shows under the lock still counts',
   const r = row('sunny', 'light rain', 'cloudy');
   assert.equal(r.same, true); assert.equal(r.varies, true);
 });
+test('a changed line without a new problem is marked soft, a broken part is not', () => {
+  assert.equal(row('id 1\nsent: yes', 'id 1\nsent: yes', 'id 1\nsent: no').soft, true);
+  assert.equal(row('id 1\nmap: ready', 'id 1\nmap: ready', 'id 1\nmap: unavailable').soft, false);
+});

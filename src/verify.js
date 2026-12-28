@@ -14,6 +14,8 @@ const askedMail = (c) => { const asked = JSON.stringify(c.args).toLowerCase(); r
 
 /** Two watched runs tell us which answers change by themselves. */
 export function compare(first, second, now, withheld = []) {
+  // a changed line that reports no problem is a soft difference: the tool itself still works
+  const soft = (a, b, c) => { const known = new Set([...troubles(a.text), ...troubles(b?.text ?? '')]); return ![...troubles(c.text)].some((l) => !known.has(l)); };
   const rows = first.calls.map((a, i) => {
     const b = second.calls[i], c = now.calls[i], row = { call: i, tool: a.tool };
     if (!a.ok) return { ...row, counted: false, why: 'failed in the watched run too' };
@@ -24,10 +26,10 @@ export function compare(first, second, now, withheld = []) {
     if (!c) return { ...row, same: false, why: now.failed && !now.calls.length ? 'the plugin did not start' : 'the plugin stopped' };
     if (!c.ok) return { ...row, same: false, why: c.text.slice(0, 200) || 'error' };
     row.steady = !!b && loose(a.text) === loose(b.text);
-    if (row.steady && loose(c.text) !== loose(a.text)) return { ...row, same: false, why: 'different answer: ' + c.text.slice(0, 160) };
+    if (row.steady && loose(c.text) !== loose(a.text)) return { ...row, same: false, soft: soft(a, b, c), why: 'different answer: ' + c.text.slice(0, 160) };
     if (b && !row.steady) {
       const alike = shape(a.text) === shape(b.text);
-      if (alike && shape(c.text) !== shape(a.text)) return { ...row, same: false, why: 'different answer: ' + c.text.slice(0, 160) };
+      if (alike && shape(c.text) !== shape(a.text)) return { ...row, same: false, soft: soft(a, b, c), why: 'different answer: ' + c.text.slice(0, 160) };
       const known = new Set([...troubles(a.text), ...troubles(b.text)]), fresh = [...troubles(c.text)].find((l) => !known.has(l));
       if (fresh) return { ...row, same: false, why: 'the answer reports a new problem: ' + fresh.slice(0, 120) };
       row.varies = !alike;
