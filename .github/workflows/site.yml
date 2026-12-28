@@ -7,7 +7,7 @@ on:
       fresh: { description: Run the test drives again, type: boolean, default: true }
       only: { description: 'Only plugins whose id holds this text', type: string, default: '' }
       missing: { description: Skip plugins an AI model already planned, type: boolean, default: true }
-      budget: { description: Most AI requests in this run, type: string, default: '40' }
+      budget: { description: Most AI requests for each plugin, type: string, default: '5' }
   push:
     branches: [main]
     paths: ['site/**', 'results/**', 'src/**', 'build-site.js', '.github/workflows/site.yml']
@@ -15,10 +15,28 @@ permissions:
   contents: read
 concurrency: { group: site, cancel-in-progress: false }
 jobs:
-  audit:
+  pick:
     if: github.event_name == 'workflow_dispatch' && inputs.fresh
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    outputs: { ids: '${{ steps.list.outputs.ids }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - id: list
+        run: echo "ids=$(node audit-all.js ${ONLY:+"$ONLY"} --out results ${MISSING:+--missing} --list)" >> "$GITHUB_OUTPUT"
+        env:
+          ONLY: ${{ inputs.only }}
+          MISSING: ${{ inputs.missing && '1' || '' }}
+  # one machine per plugin, so a slow one can't lose the others
+  audit:
+    needs: pick
+    if: ${{ needs.pick.outputs.ids != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: { id: '${{ fromJSON(needs.pick.outputs.ids) }}' }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -26,32 +44,32 @@ jobs:
         with: { node-version: 22 }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap strace iproute2 openssl
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: node audit-all.js ${ONLY:+"$ONLY"} --out results ${MISSING:+--missing}
+      - run: node audit-all.js "$ID" --out results
         env:
-          ONLY: ${{ inputs.only }}
-          MISSING: ${{ inputs.missing && '1' || '' }}
+          ID: ${{ matrix.id }}
           LEASH_LLM_MAX_REQUESTS: ${{ inputs.budget }}
           LEASH_LLM_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       - uses: actions/upload-artifact@v4
-        with: { name: results, path: results }
+        with: { name: 'result-${{ matrix.id }}', path: 'results/${{ matrix.id }}.json' }
   save:
     needs: audit
+    if: ${{ !cancelled() && needs.audit.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: results, path: results }
+        with: { pattern: 'result-*', merge-multiple: true, path: results }
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           node build-site.js
           git add results README.md site
           git diff --cached --quiet || git commit -m "Results of run $GITHUB_RUN_ID"
-          git push
+          git pull --rebase origin main && git push
   publish:
     needs: [audit, save]
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !cancelled() && needs.save.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions: { contents: read, pages: write, id-token: write }
     environment: { name: github-pages, url: '${{ steps.page.outputs.page_url }}' }

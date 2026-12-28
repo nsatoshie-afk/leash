@@ -1,6 +1,6 @@
 // Talks to any OpenAI-compatible chat API. The key stays in the environment of
 // this process and never enters a sandbox.
-const DEFAULTS = ['nvidia/nemotron-3-super-120b-a12b:free', 'openai/gpt-oss-120b:free', 'openrouter/free'];
+const DEFAULTS = ['nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3.5-lightning:free', 'openrouter/free'];
 
 export function connectModel(env = process.env) {
   const key = env.LEASH_LLM_KEY ?? env.OPENROUTER_API_KEY;
@@ -11,7 +11,7 @@ export function connectModel(env = process.env) {
   // free accounts have a daily limit, so a run can be told to stop early
   const most = Number(env.LEASH_LLM_MAX_REQUESTS) || Infinity;
 
-  async function ask(model, system, user, ms = 180000) {
+  async function ask(model, system, user, ms = 120000) {
     usage.requests++;
     const r = await fetch(url, {
       method: 'POST', signal: AbortSignal.timeout(ms),

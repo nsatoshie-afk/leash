@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Audits the plugins in plugins.json. Usage: node audit-all.js [text to match] [--out folder]
+// --list only prints which ones would run.
 // --missing skips plugins that already have a run planned by an AI model.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +13,7 @@ const o = process.argv.indexOf('--out'), out = o > 0 ? process.argv[o + 1] : 're
 fs.mkdirSync(out, { recursive: true });
 checkMachine();
 const model = connectModel();
+const ids = [];
 for (const p of JSON.parse(fs.readFileSync(new URL('./plugins.json', import.meta.url)))) {
   const id = p.id ?? p.spec.replace(/^@/, '').replace(/@[^@]*$/, '').replace('/', '-');
   if (want && !id.includes(want)) continue;
@@ -20,6 +22,7 @@ for (const p of JSON.parse(fs.readFileSync(new URL('./plugins.json', import.meta
   const file = path.join(out, id + '.json');
   const before = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null, hadModel = before?.numbers?.byModel > 0;
   if (process.argv.includes('--missing') && (hadModel || p.simulated)) continue;
+  if (process.argv.includes('--list')) { ids.push(id); continue; }
   console.log(`\n${id}`);
   try {
     const job = { ...await fetchPlugin(p.spec.startsWith('./') ? path.join(import.meta.dirname, p.spec) : p.spec, p), simulated: !!p.simulated, files: p.files };
@@ -31,4 +34,5 @@ for (const p of JSON.parse(fs.readFileSync(new URL('./plugins.json', import.meta
     fs.writeFileSync(file, JSON.stringify({ id, what: p.what, note: p.note, ranAt: new Date().toISOString(), ranOn: process.env.GITHUB_RUN_ID ? 'github run ' + process.env.GITHUB_RUN_ID : 'build machine', ...r }));
   } catch (e) { console.log('  failed: ' + e.message.slice(0, 300)); }
 }
-if (model) console.log(`\nmodel use: ${JSON.stringify(model.usage)}`);
+if (process.argv.includes('--list')) console.log(JSON.stringify(ids));
+else if (model) console.log(`\nmodel use: ${JSON.stringify(model.usage)}`);
