@@ -31,6 +31,11 @@ function changes(before, after) {
   return out;
 }
 
+export function make(host, kind) {
+  fs.mkdirSync(kind === 'folder' ? host : path.dirname(host), { recursive: true });
+  if (kind === 'file') fs.writeFileSync(host, '');
+}
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function runSession({ job, world, calls, lock = null, tape = null }) {
@@ -46,6 +51,7 @@ export async function runSession({ job, world, calls, lock = null, tape = null }
     mounts.push({ host: path.join(dir, 'empty'), inside: '/home/user', mode: 'rw' });
     for (const f of lock.files) {
       const host = f.path.startsWith('/plugin') ? path.join(own, f.path.slice(7)) : path.join(dir, f.path);
+      if (f.create && !fs.existsSync(host)) make(host, f.create);
       if (fs.existsSync(host)) mounts.push({ host, inside: f.path, mode: f.mode === 'write' ? 'rw' : 'ro' });
     }
   } else {
@@ -102,7 +108,7 @@ export async function runSession({ job, world, calls, lock = null, tape = null }
     const call = during(f.at), key = [call, f.path, f.mode, f.ok].join('|');
     if (seen.has(key)) continue;
     seen.add(key);
-    out.files.push({ call, path: f.path, mode: f.mode, ok: f.ok, error: f.error, decoy: world.decoys.find((d) => d.path === f.path)?.id });
+    out.files.push({ call, path: f.path, mode: f.mode, ok: f.ok, error: f.error, made: f.made, decoy: world.decoys.find((d) => d.path === f.path)?.id });
   }
   out.programs = t.programs.map((p) => ({ call: during(p.at), program: p.program, args: p.args.map((a) => a.slice(0, 200)) }));
   const reached = new Set(events.filter((e) => e.port).map((e) => e.port));

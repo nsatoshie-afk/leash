@@ -1,0 +1,13 @@
+[
+  {"spec": "@modelcontextprotocol/server-filesystem@2.6.0", "args": ["/work"], "what": "Reads and edits files in a folder"},
+  {"spec": "@modelcontextprotocol/server-memory@2.2.4", "what": "Remembers facts between chats"},
+  {"spec": "@modelcontextprotocol/server-memory@2.2.4", "id": "memory-with-folder", "env": {"MEMORY_FILE_PATH": "/work/memory.jsonl"}, "what": "The same plugin, told where to keep its file"},
+  {"spec": "@modelcontextprotocol/server-sequential-thinking@2.2.2", "what": "Helps a model think in steps"},
+  {"spec": "@modelcontextprotocol/server-everything@2.5.1", "what": "The official test plugin with every feature"},
+  {"spec": "@upstash/context7-mcp@4.9.20", "what": "Looks up library documentation"},
+  {"spec": "@wonderwhy-er/desktop-commander@0.3.9", "what": "Terminal and file control"},
+  {"spec": "@dangahagan/weather-mcp@1.132.0", "what": "Weather for any place"},
+  {"spec": "mcp-server-wikipedia@0.5.7", "what": "Reads Wikipedia"},
+  {"spec": "duckduckgo-mcp-server@0.1.2", "what": "Web search"},
+  {"spec": "mcp-server-markdown@1.0.2", "args": ["/work"], "what": "Searches markdown notes"}
+]

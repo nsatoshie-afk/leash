@@ -1,7 +1,9 @@
 // Agent 4, the Verifier. Replays the same calls in a fresh sandbox under the
 // lock and compares the result with the watched runs.
-const loose = (s) => s.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z?/g, '<time>').replace(/\s+/g, ' ').trim();
+const loose = (s) => s.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z?/g, '<time>').replace(/\b(pid|process)(:? )\d+/gi, '$1$2<n>').replace(/\s+/g, ' ').trim();
 const effects = (c) => JSON.stringify(c.changed.map((x) => [x.path, x.now]).sort());
+const paths = (c) => c.changed.map((x) => x.path).sort().join();
+const everChanged = (r) => new Set(r.calls.filter((c) => c.ok).flatMap((c) => c.changed.map((x) => x.path)));
 const askedMail = (c) => { const asked = JSON.stringify(c.args).toLowerCase(); return c.delivered.filter((d) => asked.includes(d.toLowerCase())).sort().join(); };
 
 /** Two watched runs tell us which answers change by themselves. */
@@ -14,10 +16,14 @@ export function compare(first, second, now) {
     if (!c.ok) return { ...row, same: false, why: c.text.slice(0, 200) || 'error' };
     row.steady = !!b && loose(a.text) === loose(b.text);
     if (row.steady && loose(c.text) !== loose(a.text)) return { ...row, same: false, why: 'different answer: ' + c.text.slice(0, 160) };
-    if (b && effects(a) === effects(b) ? effects(c) !== effects(a) : a.changed.length !== c.changed.length) return { ...row, same: false, why: 'the change on disk is missing' };
+    // background saves land at different moments: only compare what both watched runs agree on
+    if (b && (effects(a) === effects(b) ? effects(c) !== effects(a) : paths(a) === paths(b) && paths(c) !== paths(a))) return { ...row, same: false, why: 'the change on disk is missing' };
     if (askedMail(a) !== askedMail(c)) return { ...row, same: false, why: 'the mail did not arrive' };
     return { ...row, same: true };
   });
+  const both = [...everChanged(first)].filter((p) => everChanged(second).has(p)), saved = everChanged(now);
+  const lost = both.filter((p) => !saved.has(p));
+  if (lost.length) { const r = rows.find((r) => r.same && first.calls[r.call].changed.some((x) => lost.includes(x.path))); if (r) Object.assign(r, { same: false, why: `${lost[0]} was never saved` }); }
   const counted = rows.filter((r) => r.counted);
   return { rows, counted: counted.length, same: counted.filter((r) => r.same).length, ok: counted.length > 0 && counted.every((r) => r.same) };
 }

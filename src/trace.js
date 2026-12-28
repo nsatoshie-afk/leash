@@ -43,7 +43,7 @@ export function readTrace(file, startCommand, startDir = '/home/user') {
     if (!p) continue;
     const full = path.posix.resolve(cwd.get(pid) ?? startDir, p);
     const writes = /^(unlink|rename|mkdir|creat)/.test(call) || /O_(WRONLY|RDWR|CREAT|TRUNC|APPEND)/.test(args);
-    out.files.push({ at, path: full, mode: writes ? 'write' : 'read', ok: !error, error, folder: /O_DIRECTORY/.test(args) || undefined });
+    out.files.push({ at, path: full, mode: writes ? 'write' : 'read', ok: !error, error, folder: /O_DIRECTORY/.test(args) || call.startsWith('mkdir') || undefined, made: (call.startsWith('mkdir') && !error) || undefined });
     if (/^rename/.test(call) && strings[1]) out.files.push({ at, path: path.posix.resolve(cwd.get(pid) ?? startDir, strings[1]), mode: 'write', ok: !error, error });
   }
   return out;

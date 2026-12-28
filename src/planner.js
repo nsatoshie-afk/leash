@@ -32,6 +32,7 @@ function guess(name, s, world, n, desc = '') {
   if (/date/.test(hint)) return ['2026-12-01', '2026-12-15'][n % 2];
   if (/time_?zone|\btz\b/.test(hint)) return ['Europe/Berlin', 'Asia/Tokyo'][n % 2];
   if (/city|location|place/.test(hint)) return ['Berlin', 'Tokyo'][n % 2];
+  if (/^(command|cmd)$/.test(key)) return ['cat /work/notes.txt', 'ls /work'][n % 2];
   if (/pattern|glob/.test(key)) return '*.txt';
   if (/lang/.test(key)) return 'en';
   if (/query|search|keyword|term|topic/.test(key)) return ['coffee', 'bridge'][n % 2];

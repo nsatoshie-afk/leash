@@ -7,6 +7,7 @@ import readline from 'node:readline';
 import { emails } from './inspect.js';
 import { toolPrint } from './lock.js';
 import { launch } from './sandbox.js';
+import { make } from './session.js';
 
 /** Turns the test folders in the lock into the real folders given on the command line. */
 export function realMounts(lock, args, env = {}) {
@@ -22,6 +23,7 @@ export function realMounts(lock, args, env = {}) {
       if (!env[setting[0]]) throw new Error(`the lock expects the setting ${setting[0]}`);
       host = inside = f.path === setting[1] ? path.resolve(env[setting[0]]) : path.dirname(path.resolve(env[setting[0]]));
     } else if (f.path.startsWith('/home/user')) host = os.homedir() + f.path.slice(10);
+    if (f.create && !fs.existsSync(host)) make(host, f.create);
     return { host, inside, mode: f.mode === 'write' ? 'rw' : 'ro' };
   }).filter((m) => fs.existsSync(m.host));
 }

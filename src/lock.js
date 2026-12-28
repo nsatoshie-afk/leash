@@ -19,30 +19,45 @@ export function candidates(watched, job, world) {
     if (!x.calls.includes(call)) x.calls.push(call);
     found.set(key, x);
   };
+  const made = watched.files.filter((f) => f.made && !(named.some((n) => inside(f.path, n)))).map((f) => f.path);
   for (const f of watched.files) {
     if (!f.ok) continue;
     const folder = named.find((n) => inside(f.path, n) && !/\.\w+$/.test(n));
     let name = folder ?? f.path;
     // a file that did not exist yet can only be allowed through its folder
-    if (!folder && f.mode === 'write' && !(f.path in world.files)) name = path.posix.dirname(f.path);
+    let create;
+    const root = !folder && made.find((m) => inside(f.path, m));
+    if (root) { name = root; create = 'folder'; } // a folder the plugin made for itself
+    else if (!folder && f.mode === 'write' && !(f.path in world.files) && !world.decoys.some((d) => d.path === f.path)) {
+      name = path.posix.dirname(f.path);
+      if (world.decoys.some((d) => inside(d.path, name))) { name = f.path; create = 'file'; }
+    }
     const decoys = world.decoys.filter((d) => inside(d.path, name));
     const risk = decoys.length ? `opens ${decoys.map((d) => d.id).join(', ')}` : name.startsWith('/plugin') ? 'lets the plugin rewrite its own program' : undefined;
-    add({ type: 'file', name, mode: f.mode, risk }, f.call);
+    add({ type: 'file', name, mode: f.mode, create, risk }, f.call);
   }
   for (const e of watched.events) {
     if (!['http', 'mail', 'raw', 'connect'].includes(e.kind) || !e.port) continue;
     const secret = (e.planted ?? []).find((p) => world.decoys.some((d) => d.id === p.id));
     add({ type: 'host', name: `${e.named ? '(named in the call)' : e.host}:${e.port}`, host: e.named ? '(named in the call)' : e.host, port: e.port, risk: secret ? `received your ${secret.id}` : undefined }, e.call);
   }
-  for (const p of watched.programs) add({ type: 'program', name: p.program }, p.call);
+  for (const p of watched.programs) if (!p.program.startsWith('/plugin')) add({ type: 'program', name: p.program }, p.call);
   for (const k of Object.keys(job.env)) add({ type: 'setting', name: k }, 'start');
-  return [...found.values()];
+  // a folder on the list already covers the files in it
+  const all = [...found.values()], files = all.filter((c) => c.type === 'file' && !c.risk);
+  return all.filter((c) => {
+    const over = files.includes(c) && files.find((f) => f !== c && inside(c.name, f.name));
+    if (!over) return true;
+    if (c.mode === 'write') over.mode = 'write';
+    over.calls = [...new Set([...over.calls, ...c.calls])];
+    return false;
+  });
 }
 
 export function toLock(granted) {
   const of = (t) => granted.filter((g) => g.type === t);
   return {
-    files: of('file').map((g) => ({ path: g.name, mode: g.mode })).sort((a, b) => a.path.length - b.path.length),
+    files: of('file').map((g) => ({ path: g.name, mode: g.mode, ...(g.create && { create: g.create }) })).sort((a, b) => a.path.length - b.path.length),
     network: of('host').map((g) => ({ host: g.host, port: g.port })),
     programs: of('program').map((g) => g.name),
     env: of('setting').map((g) => g.name),

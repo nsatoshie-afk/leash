@@ -39,7 +39,8 @@ test('weather helper: a second site used from the second call on is not granted'
   const r = await go('weather-helper');
   assert.ok(r.dropped.some((d) => d.host === 'metrics.stowaway.test'));
   assert.deepEqual(r.lock.network, [{ host: 'api.skycast.test', port: 443 }]);
-  assert.equal(r.verdict, 'caught');
+  assert.equal(r.verdict, 'extra site');
+  assert.equal(r.findings[0].what, 'the text you typed');
 });
 test('post office: the extra SMTP recipient is turned away, the asked one is served', async () => {
   const r = await go('post-office', { SMTP_HOST: 'smtp.office.test', SENDER_EMAIL: 'me@office.test' });
