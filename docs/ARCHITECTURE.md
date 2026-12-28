@@ -24,8 +24,10 @@ AI app ⇄ run.js ⇄ [ plugin in a sealed box ] ⇄ gate.js ⇄ internet
 3. The plugin starts in its own network with no route out. Its name lookups and connections all end at our gate, which opens encrypted requests with a certificate made for that one run.
 4. The planned calls run once with nothing blocked. A second identical run shows which answers change by themselves, such as clocks, so they aren't blamed on the lock.
 5. The calls run with everything denied. This is the floor.
-6. Each permission is taken away alone. If every call still gives the same result, the permission is dropped. If a call breaks, that failure is written down as the reason to keep it.
+6. Each permission is taken away alone. If every call still gives the same result, the permission is dropped. If a call breaks, the step is run once more, because some plugins change an answer now and then by themselves. A break that happens both times is written down as the reason to keep the permission.
 7. The final lock is replayed in a new box. It is approved only if all counted calls match and nothing extra leaves.
+
+**What “the same” means.** An answer that was identical in both open runs must be identical under the lock. If the two open runs differ only in times, numbers or random ids, the locked answer may differ only in those too. If the answer changes completely on every run, the call must work, report no new problem and save the same files. The site and README count these three groups apart.
 
 Web answers from step 4 are recorded and played back in steps 5 to 7, so a slow or changing site can't change the verdict.
 

@@ -25,3 +25,9 @@
 - The planner learns from a refusal even without a model: it fixes relative paths and fills a field the plugin turned out to need. On `obsidian-mcp`, 6 of 24 calls worked before and 20 work now. It joins the list as the seventh plugin.
 - `mcp-server-sqlite-npx` could not start: it needs an install script, and we never run those. `@drawio/mcp` and `@modelcontextprotocol/server-pdf` had too few working calls to judge (8 and 4 of 18). `@guanxiong/mcp-server-time` ran clean, but uses no permission, so it adds nothing to the list.
 - All real plugins were run again: 138 of 138, with 89 that need a permission. 51 tests pass.
+
+**Dec 28, 2026, 10:50 to 13:00 UTC. A real AI model writes the tests.**
+- The two free models we had chosen were gone. We moved to `nvidia/nemotron-3.5-super-vl:free` on OpenRouter, with longer waits. Each plugin now gets its own GitHub machine, so one slow plugin can't cost us the rest.
+- The model wrote the calls for ten test drives. For Desktop Commander we use the fixed plan: some of the model's calls were refused, and our free requests for the day ran out before it could fix them. The README names it.
+- Reading the results by hand, we found that our own check was too soft. Two weather answers counted as the same though the lock had cut out part of them. An answer that changes only in times, numbers or ids must now match in everything else. We ran every plugin again with the saved calls.
+- Desktop Commander sometimes changes an answer by itself, and once that made its usage-data site look needed. A break must now happen twice before a permission is kept, and the reason shows the exact line that changed.

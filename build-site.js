@@ -21,7 +21,7 @@ for (const id of order) {
     findings: (r.findings ?? []).map(({ sample, ...f }) => f), risky: (r.risky ?? []).map(({ name, risk }) => ({ name, risk })) });
 }
 const real = list.filter((r) => !r.simulated && r.numbers && ['clean', 'worth knowing', 'caught'].includes(r.verdict)), sum = (k) => real.reduce((n, r) => n + r.numbers[k], 0);
-const total = { real: real.length, left: list.filter((r) => !r.simulated && !real.includes(r)).map((r) => ({ name: r.name, id: r.id, verdict: r.verdict, why: r.verdict !== 'needs you' ? 'which could not be tested on that machine' : (r.risky ?? []).some((x) => /text you typed/.test(x.risk)) ? 'which sends text you type to its usage-data site, so Leash asks you first' : 'which can’t save its notes until you give it a folder', numbers: r.numbers })), tested: list.filter((r) => !r.simulated).length, counted: sum('counted'), same: sum('same'), easy: sum('deniedAll'), used: sum('used'), granted: sum('granted'),
+const total = { real: real.length, left: list.filter((r) => !r.simulated && !real.includes(r)).map((r) => ({ name: r.name, id: r.id, verdict: r.verdict, why: r.verdict === 'needs you' ? 'which can’t save its notes until you give it a folder' : 'which could not be tested on that machine', numbers: r.numbers })), tested: list.filter((r) => !r.simulated).length, counted: sum('counted'), same: sum('same'), easy: sum('deniedAll'), used: sum('used'), granted: sum('granted'),
   // same can mean: the very same text, the same apart from times and ids, or an answer that changes on every run
   exact: sum('steady'), varies: real.reduce((n, r) => n + (r.numbers.varies ?? 0), 0),
   // who wrote the counted calls, so a run without the model can't pass as one with it

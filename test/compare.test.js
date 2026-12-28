@@ -17,7 +17,7 @@ test('when answers vary, a problem that only shows under the lock still counts',
   const r = row('sunny', 'light rain', 'cloudy');
   assert.equal(r.same, true); assert.equal(r.varies, true);
 });
-test('a changed line without a new problem is marked soft, a broken part is not', () => {
-  assert.equal(row('id 1\nsent: yes', 'id 1\nsent: yes', 'id 1\nsent: no').soft, true);
-  assert.equal(row('id 1\nmap: ready', 'id 1\nmap: ready', 'id 1\nmap: unavailable').soft, false);
+test('the reason names the line that changed', () => {
+  assert.equal(row('id 1\nsent: yes', 'id 1\nsent: yes', 'id 1\nsent: no').why, 'different answer: sent: no');
+  assert.equal(row('id 1\nsent: yes', 'id 1\nsent: yes', 'id 1').why, 'missing from the answer: sent: yes');
 });
