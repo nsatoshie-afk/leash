@@ -28,7 +28,7 @@ That is what Leash does. The email to Anna still arrives. The copy doesn't leave
 ## It ran for real
 
 <!-- NUMBERS -->
-**141 of 141 working calls gave the same result under the lock, across 9 test drives of real plugins from npm.** 97 of those calls break without a permission. The other 44 work with everything denied, so they are the easy part. The plugins needed 19 permissions in total. An AI model wrote 95 of the 141 calls (`nvidia/nemotron-3.5-super-vl:free`, a free model on OpenRouter). The fixed plan, with no AI, wrote the rest: `@wonderwhy-er/desktop-commander`, `obsidian-mcp`. Not in that count: `@modelcontextprotocol/server-memory`, which can't save its notes until you give it a folder; `duckduckgo-mcp-server`, which could not be tested on that machine.
+**144 of 144 working calls gave the same result under the lock, across 9 test drives of real plugins from npm.** 100 of those calls break without a permission. The other 44 work with everything denied, so they are the easy part. The plugins needed 19 permissions in total. An AI model wrote 114 of the 144 calls (`nvidia/nemotron-3.5-super-vl:free`, a free model on OpenRouter). The fixed plan, with no AI, wrote the rest: `@wonderwhy-er/desktop-commander`. Not in that count: `@modelcontextprotocol/server-memory`, which can't save its notes until you give it a folder; `duckduckgo-mcp-server`, which could not be tested on that machine.
 <!-- /NUMBERS -->
 
 - Raw proof: [docs/raw](docs/raw), and the command that repeats it: `node proof/mailer.mjs`
