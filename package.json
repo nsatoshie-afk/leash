@@ -1,0 +1,11 @@
+{
+  "name": "leash-audit",
+  "version": "0.1.0",
+  "description": "Test-drives an MCP plugin, writes the tightest lock it can prove, and enforces it.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "bin": { "leash": "bin/leash.js" },
+  "scripts": { "test": "node --test test/" }
+}
