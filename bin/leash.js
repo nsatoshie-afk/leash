@@ -39,6 +39,9 @@ try {
     fs.writeFileSync(base + '.report.json', JSON.stringify(r, null, 1));
     if (r.lock) fs.writeFileSync(base + '.lock.json', JSON.stringify(r.lock, null, 2) + '\n');
     console.error(`\n${r.verdict.toUpperCase()}  ${r.error ?? base + '.lock.json'}`);
+    const TYPE = { file: 'folder or file', host: 'website', program: 'program', setting: 'your setting' };
+    for (const g of r.granted ?? []) console.error(`  allowed   ${TYPE[g.type]} ${g.name}${g.proof?.[0] ? `. Without it, ${g.proof[0].tool} fails` : ''}`);
+    for (const g of r.risky ?? []) console.error(`  your call ${TYPE[g.type]} ${g.name}: it ${g.risk}`);
     process.exitCode = { clean: 0, caught: 2, 'worth knowing': 2, 'needs you': 3 }[r.verdict] ?? 4;
   } else {
     if (!opts.lock) stop('leash run needs --lock file.lock.json');

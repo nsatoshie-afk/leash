@@ -56,7 +56,7 @@ export async function audit({ job, model = null, say = () => {}, world = makeWor
   const all = candidates(first, job, world);
   const risky = all.filter((c) => c.risk);
   let granted = all.filter((c) => !c.risk);
-  step('Locksmith', `${all.length} things were used. ${risky.length} kept out for you to decide, ${granted.length} to test one by one`);
+  step('Locksmith', `${all.length} permission${all.length === 1 ? ' was' : 's were'} used. ${risky.length} left for you to decide, ${granted.length} to take away and test`);
   // these three don't depend on each other
   let last;
   const [repeat, denied, full] = await Promise.all([
