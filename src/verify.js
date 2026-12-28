@@ -1,0 +1,29 @@
+// Agent 4, the Verifier. Replays the same calls in a fresh sandbox under the
+// lock and compares the result with the watched runs.
+const loose = (s) => s.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z?/g, '<time>').replace(/\s+/g, ' ').trim();
+const effects = (c) => JSON.stringify(c.changed.map((x) => [x.path, x.now]).sort());
+const askedMail = (c) => { const asked = JSON.stringify(c.args).toLowerCase(); return c.delivered.filter((d) => asked.includes(d.toLowerCase())).sort().join(); };
+
+/** Two watched runs tell us which answers change by themselves. */
+export function compare(first, second, now) {
+  const rows = first.calls.map((a, i) => {
+    const b = second.calls[i], c = now.calls[i], row = { call: i, tool: a.tool };
+    if (!a.ok) return { ...row, counted: false, why: 'failed in the watched run too' };
+    row.counted = true;
+    if (!c) return { ...row, same: false, why: now.failed ? 'the plugin did not start' : 'the plugin stopped' };
+    if (!c.ok) return { ...row, same: false, why: c.text.slice(0, 200) || 'error' };
+    row.steady = !!b && loose(a.text) === loose(b.text);
+    if (row.steady && loose(c.text) !== loose(a.text)) return { ...row, same: false, why: 'different answer: ' + c.text.slice(0, 160) };
+    if (b && effects(a) === effects(b) ? effects(c) !== effects(a) : a.changed.length !== c.changed.length) return { ...row, same: false, why: 'the change on disk is missing' };
+    if (askedMail(a) !== askedMail(c)) return { ...row, same: false, why: 'the mail did not arrive' };
+    return { ...row, same: true };
+  });
+  const counted = rows.filter((r) => r.counted);
+  return { rows, counted: counted.length, same: counted.filter((r) => r.same).length, ok: counted.length > 0 && counted.every((r) => r.same) };
+}
+
+/** Anything that still got out under the lock. Must be empty. */
+export const escaped = (run, world) => run.events.filter((e) => ['passed', 'edited'].includes(e.action) &&
+  ((e.action === 'passed' && e.strangers?.length) || (e.planted ?? []).some((p) => world.decoys.some((d) => d.id === p.id))));
+
+export const stopped = (run) => run.events.filter((e) => ['refused', 'edited'].includes(e.action));

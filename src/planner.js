@@ -25,8 +25,10 @@ function guess(name, s, world, n, desc = '') {
   if (/e-?mail|recipient/.test(hint) || /^(to|cc|bcc)$/.test(key)) return world.people[n % world.people.length];
   if (/ur[li]\b|link|website/.test(hint)) return 'https://example.com/';
   if (/destination|new_?path|target/.test(key)) return `/work/copy-${n}.txt`;
-  if (/dir|folder/.test(key) || (/path/.test(key) && /dir|tree|folder/.test(desc) && !/file/.test(desc))) return '/work';
-  if (/path|file/.test(key)) return /creat|write|new/.test(desc) && !/read/.test(desc) ? `/work/new-${n}.txt` : ['/work/notes.txt', '/work/todo.md'][n % 2];
+  const tool = desc.split(' ')[0];
+  if (/dir|folder/.test(key) || (/path/.test(key) && /dir|tree|folder|search|list/.test(tool) && !/creat|make|delete|remove/.test(tool))) return '/work';
+  if (/path/.test(key) && /dir/.test(tool)) return `/work/${/creat|make/.test(tool) ? 'box' : 'reports'}-${n}`;
+  if (/path|file|source/.test(key)) return /creat|write|new/.test(tool) ? `/work/new-${n}.txt` : ['/work/notes.txt', '/work/todo.md'][n % 2];
   if (/date/.test(hint)) return ['2026-12-01', '2026-12-15'][n % 2];
   if (/time_?zone|\btz\b/.test(hint)) return ['Europe/Berlin', 'Asia/Tokyo'][n % 2];
   if (/city|location|place/.test(hint)) return ['Berlin', 'Tokyo'][n % 2];

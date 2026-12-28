@@ -9,7 +9,7 @@ export const traceArgs = (log) => ['strace', '-f', '-qq', '-ttt', '-s', '1024', 
 const HEAD = /^(\d+)\s+(\d+\.\d+)\s+(?:<\.\.\. (\w+) resumed>)?(.*)$/;
 const text = (s) => Buffer.from(s.replace(/\\([0-7]{1,3})/g, (_, o) => String.fromCharCode(parseInt(o, 8))).replace(/\\(["\\])/g, '$1'), 'latin1').toString('utf8');
 
-export function readTrace(file, startCommand) {
+export function readTrace(file, startCommand, startDir = '/home/user') {
   const out = { files: [], programs: [], dials: [] };
   if (!fs.existsSync(file)) return out;
   const half = new Map(), cwd = new Map();
@@ -41,10 +41,10 @@ export function readTrace(file, startCommand) {
     if (call === 'chdir') { if (!error) cwd.set(pid, strings[0]); continue; }
     const p = strings[0];
     if (!p) continue;
-    const full = path.posix.resolve(cwd.get(pid) ?? '/home/user', p);
+    const full = path.posix.resolve(cwd.get(pid) ?? startDir, p);
     const writes = /^(unlink|rename|mkdir|creat)/.test(call) || /O_(WRONLY|RDWR|CREAT|TRUNC|APPEND)/.test(args);
     out.files.push({ at, path: full, mode: writes ? 'write' : 'read', ok: !error, error, folder: /O_DIRECTORY/.test(args) || undefined });
-    if (/^rename/.test(call) && strings[1]) out.files.push({ at, path: path.posix.resolve('/home/user', strings[1]), mode: 'write', ok: !error, error });
+    if (/^rename/.test(call) && strings[1]) out.files.push({ at, path: path.posix.resolve(cwd.get(pid) ?? startDir, strings[1]), mode: 'write', ok: !error, error });
   }
   return out;
 }

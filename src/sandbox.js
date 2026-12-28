@@ -27,10 +27,24 @@ function etcFor(dir, caCert) {
   return etc;
 }
 
-export function bwrapArgs({ etc, mounts, env, cwd, command }) {
+// Under a lock only node and the programs named in the lock exist. There is no shell to call.
+function systemMounts(programs) {
+  if (!programs) return ['--ro-bind', '/usr', '/usr'];
+  const a = [];
+  for (const d of ['/usr/lib', '/usr/lib64', '/usr/lib32', '/usr/share']) if (fs.existsSync(d)) a.push('--ro-bind', d, d);
+  a.push('--dir', '/usr/bin', '--dir', '/usr/sbin');
+  const node = fs.realpathSync(process.execPath);
+  for (const p of new Set([...(node.startsWith('/usr') ? [node] : []), ...programs])) {
+    const real = p.replace(/^\/bin\//, '/usr/bin/').replace(/^\/sbin\//, '/usr/sbin/');
+    if (fs.existsSync(real)) a.push('--ro-bind', fs.realpathSync(real), real);
+  }
+  return a;
+}
+
+export function bwrapArgs({ etc, mounts, env, cwd, command, programs = null }) {
   const a = ['--unshare-user', '--uid', '1000', '--gid', '1000', '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--unshare-cgroup-try',
     '--hostname', 'sandbox', '--new-session', '--die-with-parent', '--cap-drop', 'ALL', '--clearenv',
-    '--ro-bind', '/usr', '/usr', '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--dir', '/home/user'];
+    ...systemMounts(programs), '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--dir', '/home/user'];
   for (const d of ['bin', 'sbin', 'lib', 'lib64', 'lib32']) {
     try {
       const st = fs.lstatSync('/' + d);
@@ -50,12 +64,12 @@ export function bwrapArgs({ etc, mounts, env, cwd, command }) {
  * mounts    [{host, inside, mode: 'ro'|'rw'}]
  * trace     write a system call log (only while testing)
  */
-export async function launch({ command, mounts = [], env = {}, cwd = '/home/user', lock = null, known = [], planted = [], simulators = {}, trace = false, onEvent }) {
+export async function launch({ command, mounts = [], env = {}, cwd = '/home/user', lock = null, known = [], planted = [], simulators = {}, owner = {}, trace = false, tape = null, onEvent }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leash-run-'));
   const caDir = path.join(dir, 'ca');
   fs.mkdirSync(caDir, { mode: 0o700 });
   const ca = new RunCA(caDir);
-  const gate = new Gate({ ca, lock, known, planted, simulators, onEvent });
+  const gate = new Gate({ ca, lock, known, planted, simulators, owner, tape, onEvent });
   const certs = '/etc/ssl/certs/ca-certificates.crt';
   const nodeRoot = path.dirname(path.dirname(fs.realpathSync(process.execPath)));
   const all = [...mounts];
@@ -64,7 +78,7 @@ export async function launch({ command, mounts = [], env = {}, cwd = '/home/user
     ...BASE_ENV, PATH: `${nodeRoot}/bin:${BASE_ENV.PATH}`,
     NODE_EXTRA_CA_CERTS: certs, SSL_CERT_FILE: certs, REQUESTS_CA_BUNDLE: certs, CURL_CA_BUNDLE: certs, ...env,
   };
-  const args = bwrapArgs({ etc: etcFor(dir, ca.cert), mounts: all, env: inside, cwd, command });
+  const args = bwrapArgs({ etc: etcFor(dir, ca.cert), mounts: all, env: inside, cwd, command, programs: lock ? lock.programs ?? [] : null });
   const log = path.join(dir, 'trace.log');
   const full = [...(trace ? traceArgs(log) : []), 'bwrap', ...args];
 

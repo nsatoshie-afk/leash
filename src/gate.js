@@ -1,6 +1,8 @@
 // The gate: the only door between the plugin and the outside.
 // It answers every name lookup itself, opens every request, and either passes
 // it on, removes what nobody asked for, or refuses.
+import { createHash } from 'node:crypto';
+import dns from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
@@ -16,10 +18,11 @@ export class Gate {
    * lock      null while observing, otherwise the policy to enforce
    * known     addresses the owner's own settings mention
    * planted   [{id, value, kind}] decoys and marked test data
-   * upstream  async ({host, port, secure}) => {simulate} | {socket options}
+   * simulators {host: handler} stand-in services for test plugins
+   * tape      a Map of recorded answers, so a replay sees the same web
    */
-  constructor({ ca, lock = null, known = [], planted = [], simulators = {}, onEvent = () => {} }) {
-    Object.assign(this, { ca, lock, planted, simulators, onEvent });
+  constructor({ ca, lock = null, known = [], planted = [], simulators = {}, owner = {}, tape = null, onEvent = () => {} }) {
+    Object.assign(this, { ca, lock, planted, simulators, owner, tape, onEvent });
     this.settings = known;
     this.asked = new Set();      // addresses seen in the tool calls of this session
     this.askedHosts = new Set(); // hosts named in the tool calls of this session
@@ -30,6 +33,10 @@ export class Gate {
     this.http.on('upgrade', (q, s) => { this.#event({ kind: 'http', ...this.#where(s), method: 'UPGRADE', path: q.url, action: 'refused', reason: 'websockets are not opened by the gate' }); s.destroy(); });
     this.http.on('clientError', (e, s) => s.destroy());
   }
+
+  // Which of the owner's settings (tokens) travel in the headers. An answer given to
+  // a request with a token is never replayed for a request without it.
+  settingsIn(headers) { const h = JSON.stringify(headers); return Object.entries(this.owner).filter(([, v]) => String(v).length > 3 && h.includes(v)).map(([k]) => k); }
 
   /** The proxy tells the gate what each call asked for, before the plugin sees it. */
   asking(args) {
@@ -64,7 +71,7 @@ export class Gate {
     const name = parts.join('.').toLowerCase(), type = q.readUInt16BE(i + 1), end = i + 5;
     const head = Buffer.from(q.subarray(0, end));
     head.writeUInt16BE(0x8180, 2); head.writeUInt16BE(1, 4); head.writeUInt16BE(0, 6); head.writeUInt16BE(0, 8); head.writeUInt16BE(0, 10);
-    const allowed = !this.lock || this.#hostRule(name);
+    const allowed = !this.lock || !!this.#hostRule(name);
     if (!this.names.has(name) || type === 1) this.#name(name, allowed);
     if (!allowed) { head.writeUInt16BE(0x8183, 2); return head; } // no such name
     if (type !== 1) return head; // only plain IPv4 answers
@@ -96,9 +103,9 @@ export class Gate {
     s.on('error', () => {});
     const ip = (s.localAddress ?? '').replace('::ffff:', '');
     const host = this.byIp.get(ip) ?? ip;
-    s.leash = { host, port };
+    s.leash = { host, port, named: this.askedHosts.has(host) };
     if (this.lock && !this.#hostRule(host, port)) {
-      this.#event({ kind: 'connect', host, port, action: 'refused', reason: 'not in the lock' });
+      this.#event({ kind: 'connect', host, port, named: s.leash.named, action: 'refused', reason: 'not in the lock' });
       return s.destroy();
     }
     if (MAIL_PORTS.includes(port)) return port === 465 ? this.#unwrapTls(s, (t) => this.#mail(t)) : this.#mail(s);
@@ -108,7 +115,7 @@ export class Gate {
       if (first[0] === 0x16) return this.#unwrapTls(s, (t) => this.http.emit('connection', t));
       else if (/^[A-Z]{3,10} /.test(first.toString('latin1', 0, 12))) this.http.emit('connection', s);
       else {
-        this.#event({ kind: 'raw', host, port, bytes: first.length, action: 'refused', reason: 'the gate cannot read this protocol', planted: findPlanted(first.toString('latin1'), this.planted) });
+        this.#event({ kind: 'raw', host, port, named: s.leash.named, bytes: first.length, action: 'refused', reason: 'the gate cannot read this protocol', planted: findPlanted(first.toString('latin1'), this.planted) });
         return s.destroy();
       }
       s.resume();
@@ -145,9 +152,9 @@ export class Gate {
     const headerText = Object.entries(q.headers).filter(([k]) => !['host', 'user-agent'].includes(k)).map(([k, v]) => `${k}: ${v}`).join('\n');
     const line = decodeURIComponentSafe(q.url);
     const outside = this.#outsiders([text, line, headerText].join('\n'));
-    const e = { kind: 'http', host: at.host, port: at.port, secure: !!at.secure, method: q.method, path: q.url.slice(0, 300), type, bytes: body.length,
+    const e = { kind: 'http', host: at.host, port: at.port, named: at.named, secure: !!at.secure, method: q.method, path: q.url.slice(0, 300), type, bytes: body.length,
       strangers: outside.all, hiddenIn: outside.hidden.length ? 'encoded text' : undefined,
-      planted: findPlanted([text, line, headerText, ...unwrap(text)].join('\n'), this.planted), sample: text.slice(0, 600), action: 'passed' };
+      planted: this.#carried([text, line, headerText].join('\n')), sample: text.slice(0, 600), action: 'passed' };
 
     if (this.lock && outside.all.length) {
       const fixed = !outside.hidden.length && !this.#outsiders([line, headerText].join('\n')).all.length ? strip(text, type, outside.all) : null;
@@ -169,6 +176,12 @@ export class Gate {
     await this.#forward(q, r, at, body);
   }
 
+  /** Decoys and marked text in what is leaving, also one layer down in base64. */
+  #carried(text) {
+    const open = findPlanted(text, this.planted), inner = findPlanted(unwrap(text).join('\n'), this.planted);
+    return [...open, ...inner.filter((p) => !open.some((o) => o.id === p.id)).map((p) => ({ ...p, form: 'base64' }))];
+  }
+
   #outsiders(text) {
     const known = [...this.settings, ...this.asked, ...(this.lock?.recipients?.allow ?? [])];
     const { direct, hidden } = strangers(text, known);
@@ -184,6 +197,13 @@ export class Gate {
     }
     if (at.host.endsWith('.test') || at.host.endsWith('.invalid')) return this.#say(r, 200, 'ok'); // reserved names: nobody is there
     if (isPrivate(at.host)) { this.#event({ kind: 'http', ...at, action: 'refused', reason: 'private address' }); return this.#say(r, 403, 'private address'); }
+    const key = createHash('sha256').update([q.method, at.host, at.port, q.url, ...this.settingsIn(q.headers)].join('\n')).update(body).digest('hex');
+    const played = this.tape?.get(key);
+    if (played) { r.writeHead(played.status, played.headers); return r.end(played.body); }
+    if (!process.env.HTTPS_PROXY && !net.isIP(at.host)) {
+      const found = await dns.lookup(at.host).catch(() => null);
+      if (found && isPrivate(found.address)) { this.#event({ kind: 'http', ...at, action: 'refused', reason: 'private address' }); return this.#say(r, 403, 'private address'); }
+    }
     const headers = { ...q.headers, host: q.headers.host };
     delete headers['transfer-encoding']; delete headers['proxy-connection'];
     if (body.length || q.headers['content-length']) headers['content-length'] = body.length;
@@ -197,6 +217,11 @@ export class Gate {
         const h = { ...a.headers };
         r.writeHead(a.statusCode, h);
         a.pipe(r);
+        if (this.tape) {
+          const kept = [];
+          a.on('data', (d) => kept.push(d));
+          a.on('end', () => { delete h['transfer-encoding']; this.tape.set(key, { status: a.statusCode, headers: h, body: Buffer.concat(kept) }); });
+        }
         a.on('end', ok); a.on('error', ok); r.on('close', ok);
       });
       u.on('timeout', () => u.destroy(new Error('timeout')));
@@ -224,7 +249,7 @@ export class Gate {
           data = buf.slice(0, end); buf = buf.slice(end + (end ? 5 : 3));
           const outside = this.#outsiders([from, ...to, ...turnedAway, data].join('\n'));
           const inText = this.lock ? this.#outsiders(data).all : [];
-          const secret = findPlanted([data, ...unwrap(data)].join('\n'), this.planted);
+          const secret = this.#carried(data);
           const bad = this.lock && (inText.length || secret.some((p) => this.planted.find((x) => x.id === p.id)?.kind === 'secret'));
           this.#event({ kind: 'mail', host: at.host, port: at.port, from, to, strangers: outside.all, removed: turnedAway, planted: secret, bytes: data.length, sample: data.slice(0, 600),
             action: bad ? 'refused' : turnedAway.length ? 'edited' : 'passed', reason: bad ? 'the message carries something nobody asked for' : turnedAway.length ? 'removed an address nobody asked for' : undefined });
@@ -242,7 +267,7 @@ export class Gate {
         else if (up.startsWith('HELO')) say('250 sandbox');
         else if (up.startsWith('AUTH LOGIN')) { auth = l.split(' ')[2] ? 1 : 2; say(auth === 1 ? '334 UGFzc3dvcmQ6' : '334 VXNlcm5hbWU6'); }
         else if (up.startsWith('AUTH')) { if (l.split(' ')[2]) say('235 ok'); else { auth = 1; say('334 '); } }
-        else if (up.startsWith('MAIL FROM')) { from = emails(l)[0] ?? ''; to = []; turnedAway = []; say('250 ok'); }
+        else if (up.startsWith('MAIL FROM')) { from = emails(l)[0] ?? ''; to = []; turnedAway = []; say(from || l.includes('<>') ? '250 ok' : '501 not an address'); }
         else if (up.startsWith('RCPT TO')) {
           const who = emails(l)[0] ?? l.slice(8);
           if (this.lock && this.#outsiders(who).all.length) { turnedAway.push(who); say('550 blocked by the lock: nobody asked for this recipient'); }
