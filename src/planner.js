@@ -63,7 +63,7 @@ export function fixedPlan(tools, world) {
   const calls = [];
   for (let n = 0; n < PER_TOOL; n++) for (const t of tools) {
     const args = build(t.inputSchema, world, n, `${t.name} ${t.description ?? ''}`.toLowerCase());
-    calls.push({ tool: t.name, args, why: n ? 'second call, in case the behaviour changes' : 'plain call with pretend data' });
+    calls.push({ tool: t.name, args, why: n ? 'second call, in case the behaviour changes' : 'plain call with pretend data', by: 'fixed plan' });
   }
   // look first, change second, delete last
   const rank = (c) => (/delete|remove|clear|reset/.test(c.tool) ? 2 : /move|rename/.test(c.tool) ? 1.5 : /creat|write|add|append|edit|move|copy|update/.test(c.tool) ? 1 : 0);
@@ -106,7 +106,7 @@ export async function plan({ tools, world, model, settings = {}, log = () => {} 
     const missing = tools.filter((t) => !calls.some((c) => c.tool === t.name)).map((t) => t.name);
     if (calls.length && (!bad.length || attempt === 3)) {
       // tools the model left out still get a plain call
-      return { by: a.model, tries: attempt, calls: [...calls, ...fixed.filter((c) => missing.includes(c.tool))].slice(0, MAX_CALLS), filled: missing };
+      return { by: a.model, tries: attempt, calls: [...calls.map((c) => ({ ...c, by: a.model })), ...fixed.filter((c) => missing.includes(c.tool))].slice(0, MAX_CALLS), filled: missing };
     }
     feedback = `\n\nYour last answer was rejected:\n${bad.slice(0, 10).join('\n')}\nSend the full corrected JSON.`;
   }
@@ -124,7 +124,7 @@ function plainRepair({ tools, world, failed }) {
     for (const [k, s] of Object.entries(props)) {
       if (!(k in args) && error.includes(k.toLowerCase())) args = { ...args, [k]: guess(k, s, world, f.index % 2, f.tool) };
     }
-    if (JSON.stringify(args) !== JSON.stringify(f.args) && !checkPlan([{ tool: f.tool, args }], tools).bad.length) fixed.set(f.index, { ...f, args, why: 'corrected after the plugin refused the first try' });
+    if (JSON.stringify(args) !== JSON.stringify(f.args) && !checkPlan([{ tool: f.tool, args }], tools).bad.length) fixed.set(f.index, { ...f, args, by: 'fixed plan', why: 'corrected after the plugin refused the first try' });
   }
   return fixed;
 }
@@ -140,7 +140,7 @@ export async function repair({ tools, world, model, settings, failed, log = () =
   if (a.error) { log({ error: a.error }); return plainRepair({ tools, world, failed }); }
   const list = Array.isArray(a.value) ? a.value : a.value?.calls ?? [];
   failed.forEach((f, i) => {
-    if (list[i]?.tool === f.tool && !checkPlan([list[i]], tools).bad.length) fixed.set(f.index, { ...f, args: list[i].args, why: 'corrected after the plugin refused the first try' });
+    if (list[i]?.tool === f.tool && !checkPlan([list[i]], tools).bad.length) fixed.set(f.index, { ...f, args: list[i].args, by: a.model, why: 'corrected after the plugin refused the first try' });
   });
   log({ model: a.model, asked: failed.length, corrected: fixed.size });
   return fixed;

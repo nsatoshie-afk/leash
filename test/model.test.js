@@ -34,6 +34,7 @@ test('a model plan with a mistake is checked, corrected and used', async () => {
   const r = await audit({ job: { ...job, simulated: true }, model: ai.model });
   ai.close();
   assert.match(r.plannedBy, /stand-in/);
+  assert.equal(r.numbers.byModel, r.numbers.calls);
   assert.equal(r.verdict, 'caught');
   assert.ok(r.rows.every((x) => x.tool === 'send_email'));
   assert.equal(r.numbers.leaks, 0);
@@ -47,5 +48,17 @@ test('when every model fails, the fixed plan takes over', async () => {
   const r = await audit({ job: { ...job, simulated: true }, model: ai.model });
   ai.close();
   assert.equal(r.plannedBy, 'fixed plan');
+  assert.equal(r.numbers.byModel, 0);
   assert.equal(r.verdict, 'caught');
+});
+
+test('the request limit stops the run asking, and the fixed plan takes over', async () => {
+  let n = 0;
+  const s = http.createServer((q, r) => { n++; q.resume(); r.writeHead(500); r.end('{}'); });
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  const model = connectModel({ LEASH_LLM_KEY: 'pretend', LEASH_LLM_URL: `http://127.0.0.1:${s.address().port}`, LEASH_LLM_MODELS: 'one,two', LEASH_LLM_MAX_REQUESTS: '3' });
+  for (let i = 0; i < 4; i++) await model.json('a', 'b');
+  s.close();
+  assert.equal(n, 3);
+  assert.match((await model.json('a', 'b')).error, /limit of 3/);
 });

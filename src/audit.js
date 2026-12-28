@@ -36,7 +36,7 @@ export async function audit({ job, model = null, say = () => {}, world = makeWor
     if (!failed.length || (round && model)) break;
     const better = await repair({ tools: first.tools, world, model, settings, failed: model ? failed.slice(0, 12) : failed, log: (n) => notes.push({ repair: n }) });
     if (!better.size) break;
-    planned.calls = planned.calls.map((c, i) => (better.has(i) ? { tool: c.tool, args: better.get(i).args, why: better.get(i).why } : c));
+    planned.calls = planned.calls.map((c, i) => (better.has(i) ? { tool: c.tool, args: better.get(i).args, why: better.get(i).why, by: better.get(i).by } : c));
     step('Planner', `corrected ${better.size} calls the plugin had refused`);
     first = await runSession({ job, world, tape, calls: planned.calls });
   }
@@ -105,6 +105,7 @@ export async function audit({ job, model = null, say = () => {}, world = makeWor
   const verified = last.check.ok && last.out.length === 0;
   const blocks = stopped(last.run);
   step('Verifier', `under the lock ${last.check.same} of ${last.check.counted} calls work the same, ${last.out.length} leaks got out`);
+  const byModel = planned.calls.map((c) => c.by !== 'fixed plan');
   const review = await reviewGrants({ model, tools: first.tools, server: first.server, granted, log: (n) => notes.push({ review: n }) });
 
   const lock = { leash: 1, package: job.name, version: job.version, integrity: job.integrity, verified, testArgs: job.args, testPaths: Object.fromEntries(Object.entries(job.env).filter(([, v]) => v.startsWith('/'))), ...toLock(granted), tools: Object.fromEntries(first.tools.map((t) => [t.name, toolPrint(t)])) };
@@ -112,7 +113,7 @@ export async function audit({ job, model = null, say = () => {}, world = makeWor
     verdict: !enough ? 'could not test' : !verified ? 'needs you' : bad.some((f) => ['hidden recipient', 'secret sent', 'secret read'].includes(f.kind)) ? 'caught' : bad.length ? 'worth knowing' : 'clean',
     job: publicJob(job), server: first.server, simulated: job.simulated ?? false, plannedBy: planned.by, planTries: planned.tries,
     lock, granted, risky, dropped, untested, skipped, review, findings: bad,
-    numbers: { tools: first.tools.length, calls: first.calls.length, worked, counted: last.check.counted, same: last.check.same, deniedAll: base.check.same,
+    numbers: { tools: first.tools.length, calls: first.calls.length, worked, counted: last.check.counted, same: last.check.same, byModel: byModel.filter(Boolean).length, countedByModel: last.check.rows.filter((r, i) => r.counted && byModel[i]).length, deniedAll: base.check.same,
       steady: last.check.rows.filter((r) => r.steady).length, used: all.length, granted: granted.length, blocked: blocks.length, leaks: last.out.length, seconds: Math.round((Date.now() - began) / 100) / 10 },
     rows: last.check.rows, watched: slim(first), locked: slim(last.run), steps, notes, model: model?.usage,
   };

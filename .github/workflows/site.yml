@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       fresh: { description: Run the test drives again, type: boolean, default: true }
+      only: { description: 'Only plugins whose id holds this text', type: string, default: '' }
+      missing: { description: Skip plugins an AI model already planned, type: boolean, default: true }
+      budget: { description: Most AI requests in this run, type: string, default: '40' }
   push:
     branches: [main]
     paths: ['site/**', 'results/**', 'src/**', 'build-site.js', '.github/workflows/site.yml']
@@ -23,8 +26,11 @@ jobs:
         with: { node-version: 22 }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap strace iproute2 openssl
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: node audit-all.js --out results
+      - run: node audit-all.js ${ONLY:+"$ONLY"} --out results ${MISSING:+--missing}
         env:
+          ONLY: ${{ inputs.only }}
+          MISSING: ${{ inputs.missing && '1' || '' }}
+          LEASH_LLM_MAX_REQUESTS: ${{ inputs.budget }}
           LEASH_LLM_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       - uses: actions/upload-artifact@v4
         with: { name: results, path: results }

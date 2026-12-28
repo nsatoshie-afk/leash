@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Audits the plugins in plugins.json. Usage: node audit-all.js [text to match] [--out folder]
+// --missing skips plugins that already have a run planned by an AI model.
 import fs from 'node:fs';
 import path from 'node:path';
 import { audit } from './src/audit.js';
@@ -16,11 +17,18 @@ for (const p of JSON.parse(fs.readFileSync(new URL('./plugins.json', import.meta
   if (want && !id.includes(want)) continue;
   if (process.argv.includes('--real') && p.simulated) continue;
   if (process.argv.includes('--simulated') && !p.simulated) continue;
+  const file = path.join(out, id + '.json');
+  const before = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null, hadModel = before?.numbers?.byModel > 0;
+  if (process.argv.includes('--missing') && (hadModel || p.simulated)) continue;
   console.log(`\n${id}`);
   try {
     const job = { ...await fetchPlugin(p.spec.startsWith('./') ? path.join(import.meta.dirname, p.spec) : p.spec, p), simulated: !!p.simulated, files: p.files };
     const r = await audit({ job, model: p.simulated ? null : model, say: (a, t) => console.log(`  ${a.padEnd(10)}${t}`) });
-    fs.writeFileSync(path.join(out, id + '.json'), JSON.stringify({ id, what: p.what, note: p.note, ranAt: new Date().toISOString(), ranOn: process.env.GITHUB_RUN_ID ? 'github run ' + process.env.GITHUB_RUN_ID : 'build machine', ...r }));
+    for (const n of r.notes ?? []) console.log('  note ' + JSON.stringify(n).slice(0, 700));
     console.log(`  => ${r.verdict} ${JSON.stringify(r.numbers ?? r.error)}`);
+    // a run where the model failed never replaces one where it answered
+    if (hadModel && !(r.numbers?.byModel > 0)) { console.log('  kept the earlier run, which an AI model planned'); continue; }
+    fs.writeFileSync(file, JSON.stringify({ id, what: p.what, note: p.note, ranAt: new Date().toISOString(), ranOn: process.env.GITHUB_RUN_ID ? 'github run ' + process.env.GITHUB_RUN_ID : 'build machine', ...r }));
   } catch (e) { console.log('  failed: ' + e.message.slice(0, 300)); }
 }
+if (model) console.log(`\nmodel use: ${JSON.stringify(model.usage)}`);
