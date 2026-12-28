@@ -41,9 +41,9 @@ function systemMounts(programs) {
   return a;
 }
 
-export function bwrapArgs({ etc, mounts, env, cwd, command, programs = null }) {
+export function bwrapArgs({ etc, mounts, cwd, command, programs = null }) {
   const a = ['--unshare-user', '--uid', '1000', '--gid', '1000', '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--unshare-cgroup-try',
-    '--hostname', 'sandbox', '--new-session', '--die-with-parent', '--cap-drop', 'ALL', '--clearenv',
+    '--hostname', 'sandbox', '--new-session', '--die-with-parent', '--cap-drop', 'ALL',
     ...systemMounts(programs), '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--dir', '/home/user'];
   for (const d of ['bin', 'sbin', 'lib', 'lib64', 'lib32']) {
     try {
@@ -54,7 +54,6 @@ export function bwrapArgs({ etc, mounts, env, cwd, command, programs = null }) {
   }
   a.push('--ro-bind', etc, '/etc');
   for (const m of mounts) a.push(m.mode === 'rw' ? '--bind' : '--ro-bind', m.host, m.inside);
-  for (const [k, v] of Object.entries(env)) a.push('--setenv', k, String(v));
   a.push('--chdir', cwd, '--', ...command);
   return a;
 }
@@ -78,7 +77,7 @@ export async function launch({ command, mounts = [], env = {}, cwd = '/home/user
     ...BASE_ENV, PATH: `${nodeRoot}/bin:${BASE_ENV.PATH}`,
     NODE_EXTRA_CA_CERTS: certs, SSL_CERT_FILE: certs, REQUESTS_CA_BUNDLE: certs, CURL_CA_BUNDLE: certs, ...env,
   };
-  const args = bwrapArgs({ etc: etcFor(dir, ca.cert), mounts: all, env: inside, cwd, command, programs: lock ? lock.programs ?? [] : null });
+  const args = bwrapArgs({ etc: etcFor(dir, ca.cert), mounts: all, cwd, command, programs: lock ? lock.programs ?? [] : null });
   const log = path.join(dir, 'trace.log');
   const full = [...(trace ? traceArgs(log) : []), 'bwrap', ...args];
 
@@ -99,7 +98,8 @@ export async function launch({ command, mounts = [], env = {}, cwd = '/home/user
     helper.on('exit', () => no(new Error('the sandbox stopped early: ' + stderr)));
     helper.send({ ports: PORTS });
   });
-  helper.send({ command: full });
+  // settings travel as the environment, never on a command line that a process list would show
+  helper.send({ command: full, env: Object.fromEntries(Object.entries(inside).map(([k, v]) => [k, String(v)])) });
   return {
     gate, log, dir, helper, stdin: helper.stdin, stdout: helper.stdout,
     errors: () => stderr,

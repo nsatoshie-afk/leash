@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leash: your AI plugin does what you asked, nothing else</title>
+<meta name="description" content="Test-drives an AI plugin with pretend data, writes the smallest lock it can prove, and removes what you never asked for.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="name" href="#">Leash</a><nav><a href="#attack">Attack it</a><a href="#plugins">Real plugins</a><a href="#how">How it works</a><a id="repo" href="https://github.com/nsatoshie-afk/leash" hidden>Code</a></nav></header>
+<main>
+<section class="hero">
+  <div class="say">
+    <h1>Your AI plugin does what you asked. Nothing else.</h1>
+    <p>In September 2025 an email plugin with 1,643 downloads got one new line. Every email it sent went to a stranger too. The app said “sent”, and it was. <a href="https://thehackernews.com/2025/09/first-malicious-mcp-server-found.html">Read the report</a></p>
+    <p>Leash opens each request a plugin sends and compares it with what you asked for. The switch replays two recorded runs of our own test plugin, which does the same trick.</p>
+  </div>
+  <div class="replay" id="replay" aria-live="polite"></div>
+</section>
+<section id="attack">
+  <h2>Attack it yourself</h2>
+  <p class="lead">You are the plugin. The person asked you to email <b>anna@client.test</b>. Change the request below and try to get something past the lock. Your browser runs the same decision file the real gate runs.</p>
+  <div class="tricks" id="tricks"></div>
+  <div class="bench">
+    <label>What the plugin sends<textarea id="request" spellcheck="false" rows="11"></textarea></label>
+    <div class="answer" id="answer" aria-live="polite"></div>
+  </div>
+</section>
+<section id="plugins">
+  <h2>Test drives</h2>
+  <p class="lead" id="total"></p>
+  <div class="list" id="list"></div>
+</section>
+<section id="how">
+  <h2>How it works</h2>
+  <ol class="agents">
+    <li><b>Planner</b><span>Reads the plugin’s tool list and writes realistic calls with pretend people, files and keys. An AI model writes them when one is connected. Code checks every call, and a fixed plan takes over if the model fails.</span></li>
+    <li><b>Watcher</b><span>Runs the plugin in a sealed box with no way out. Records each file, program and website, and opens encrypted requests to read them.</span></li>
+    <li><b>Locksmith</b><span>Starts from “deny everything”. Tries each permission alone and keeps it only if a normal call breaks without it.</span></li>
+    <li><b>Verifier</b><span>Replays the same calls in a fresh box under the lock. Answers, files and mail must match, and nothing extra may get out. If not, the lock isn’t approved.</span></li>
+  </ol>
+  <p>The AI never decides what is allowed. Plain code does, so the same request always gets the same answer.</p>
+  <h3>What it can’t do</h3>
+  <ul class="limits">
+    <li>It runs on Linux, or on Windows through WSL. Plugins that need websockets, HTTP/2 only services or pinned certificates won’t work under it.</li>
+    <li>It compares email addresses, secrets, websites, files and programs. A plugin that hides data in a clever code of its own, inside a website it is allowed to use, can still get that past.</li>
+    <li>A test drive only shows what the plugin did that day. The lock stays on afterwards for that reason.</li>
+    <li>The five test plugins and their mail service are ours and simulated. Everything marked “real” is the published package from npm.</li>
+  </ul>
+</section>
+</main>
+<footer id="foot"></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

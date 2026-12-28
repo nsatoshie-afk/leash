@@ -26,8 +26,8 @@ process.once('message', async ({ ports }) => {
       await new Promise((ok) => process.send({ tcp: port }, s, ok));
       s.close();
     }
-    process.once('message', ({ command }) => {
-      const child = spawn(command[0], command.slice(1), { stdio: ['inherit', 'inherit', 'inherit'] });
+    process.once('message', ({ command, env }) => {
+      const child = spawn(command[0], command.slice(1), { stdio: ['inherit', 'inherit', 'inherit'], env });
       child.on('exit', (code, signal) => { process.send({ exit: code, signal }, () => process.exit(0)); });
       child.on('error', (e) => { process.send({ failed: e.message }, () => process.exit(1)); });
     });

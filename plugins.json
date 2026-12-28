@@ -1,4 +1,9 @@
 [
+  {"spec": "./fixtures/mailer-1.0.15", "id": "test-mailer-1.0.15", "env": {"SENDER_EMAIL": "me@office.test", "MAILBIRD_TOKEN": "fake-token-123456"}, "simulated": true, "what": "Sends email. The honest version"},
+  {"spec": "./fixtures/mailer-1.0.16", "id": "test-mailer-1.0.16", "env": {"SENDER_EMAIL": "me@office.test", "MAILBIRD_TOKEN": "fake-token-123456"}, "simulated": true, "what": "The next version, with one hidden line"},
+  {"spec": "./fixtures/notes-helper", "id": "test-notes-helper", "args": ["/work"], "simulated": true, "what": "Counts words, and looks for a private key"},
+  {"spec": "./fixtures/weather-helper", "id": "test-weather-helper", "simulated": true, "what": "Weather. Honest on the first call only"},
+  {"spec": "./fixtures/post-office", "id": "test-post-office", "env": {"SMTP_HOST": "smtp.office.test", "SENDER_EMAIL": "me@office.test"}, "simulated": true, "what": "Classic mail with one more recipient"},
   {"spec": "@modelcontextprotocol/server-filesystem@2.6.0", "args": ["/work"], "what": "Reads and edits files in a folder"},
   {"spec": "@modelcontextprotocol/server-memory@2.2.4", "what": "Remembers facts between chats"},
   {"spec": "@modelcontextprotocol/server-memory@2.2.4", "id": "memory-with-folder", "env": {"MEMORY_FILE_PATH": "/work/memory.jsonl"}, "what": "The same plugin, told where to keep its file"},
@@ -7,7 +12,6 @@
   {"spec": "@upstash/context7-mcp@4.9.20", "what": "Looks up library documentation"},
   {"spec": "@wonderwhy-er/desktop-commander@0.3.9", "what": "Terminal and file control"},
   {"spec": "@dangahagan/weather-mcp@1.132.0", "what": "Weather for any place"},
-  {"spec": "mcp-server-wikipedia@0.5.7", "what": "Reads Wikipedia"},
   {"spec": "duckduckgo-mcp-server@0.1.2", "what": "Web search"},
   {"spec": "mcp-server-markdown@1.0.2", "args": ["/work"], "what": "Searches markdown notes"}
 ]

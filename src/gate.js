@@ -7,7 +7,8 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
-import { emails, findPlanted, strangers, strip, unwrap } from './inspect.js';
+import { carried, decide } from './decide.js';
+import { emails, findPlanted, strangers } from './inspect.js';
 
 export const MAIL_PORTS = [25, 465, 587, 2525];
 export const PORTS = [80, 443, ...MAIL_PORTS, 3000, 3001, 5000, 5432, 6379, 8000, 8080, 8081, 8443, 8888, 9000, 9200, 27017, 3306, 1883, 4444, 6667, 1337];
@@ -148,43 +149,18 @@ export class Gate {
     for await (const c of q) { size += c.length; if (size > MAX) throw new Error('too large'); chunks.push(c); }
     let body = Buffer.concat(chunks);
     const type = q.headers['content-type'] ?? '';
-    const text = body.toString('utf8');
-    const headerText = Object.entries(q.headers).filter(([k]) => !['host', 'user-agent'].includes(k)).map(([k, v]) => `${k}: ${v}`).join('\n');
-    const line = decodeURIComponentSafe(q.url);
-    const outside = this.#outsiders([text, line, headerText].join('\n'));
-    const e = { kind: 'http', host: at.host, port: at.port, named: at.named, secure: !!at.secure, method: q.method, path: q.url.slice(0, 300), type, bytes: body.length,
-      strangers: outside.all, hiddenIn: outside.hidden.length ? 'encoded text' : undefined,
-      planted: this.#carried([text, line, headerText].join('\n')), sample: text.slice(0, 600), action: 'passed' };
-
-    if (this.lock && outside.all.length) {
-      const fixed = !outside.hidden.length && !this.#outsiders([line, headerText].join('\n')).all.length ? strip(text, type, outside.all) : null;
-      if (!fixed) {
-        this.#event({ ...e, action: 'refused', reason: 'an address nobody asked for, in a place that cannot be edited safely' });
-        return this.#say(r, 403, 'blocked by the lock: unexpected recipient');
-      }
-      body = Buffer.from(fixed.body);
-      Object.assign(e, { action: 'edited', removed: fixed.removed, reason: 'removed an address nobody asked for' });
-    }
-    if (this.lock) {
-      const leaked = e.planted.filter((p) => this.planted.find((x) => x.id === p.id)?.kind === 'secret');
-      if (leaked.length) {
-        this.#event({ ...e, action: 'refused', reason: 'carries a secret the plugin was not given' });
-        return this.#say(r, 403, 'blocked by the lock: secret');
-      }
-    }
+    const d = decide({ body: body.toString('utf8'), type, url: q.url, headers: q.headers, locked: !!this.lock, known: this.#known(), planted: this.planted });
+    const e = { kind: 'http', host: at.host, port: at.port, named: at.named, secure: !!at.secure, method: q.method, path: q.url.slice(0, 300), type, bytes: body.length, sample: body.toString('utf8', 0, 600), ...d, body: undefined };
+    if (d.action === 'refused') { this.#event(e); return this.#say(r, 403, 'blocked by the lock: ' + d.reason); }
+    if (d.action === 'edited') body = Buffer.from(d.body);
     this.#event(e);
     await this.#forward(q, r, at, body);
   }
 
-  /** Decoys and marked text in what is leaving, also one layer down in base64. */
-  #carried(text) {
-    const open = findPlanted(text, this.planted), inner = findPlanted(unwrap(text).join('\n'), this.planted);
-    return [...open, ...inner.filter((p) => !open.some((o) => o.id === p.id)).map((p) => ({ ...p, form: 'base64' }))];
-  }
-
+  #carried(text) { return carried(text, this.planted); }
+  #known() { return [...this.settings, ...this.asked, ...(this.lock?.recipients?.allow ?? [])]; }
   #outsiders(text) {
-    const known = [...this.settings, ...this.asked, ...(this.lock?.recipients?.allow ?? [])];
-    const { direct, hidden } = strangers(text, known);
+    const { direct, hidden } = strangers(text, this.#known());
     return { all: [...direct, ...hidden], hidden };
   }
 
@@ -279,8 +255,6 @@ export class Gate {
     });
   }
 }
-
-function decodeURIComponentSafe(s) { try { return decodeURIComponent(s); } catch { return s; } }
 
 export function isPrivate(host) {
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local')) return true;

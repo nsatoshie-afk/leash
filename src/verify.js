@@ -9,13 +9,15 @@ const everChanged = (r) => new Set(r.calls.filter((c) => c.ok).flatMap((c) => c.
 const askedMail = (c) => { const asked = JSON.stringify(c.args).toLowerCase(); return c.delivered.filter((d) => asked.includes(d.toLowerCase())).sort().join(); };
 
 /** Two watched runs tell us which answers change by themselves. */
-export function compare(first, second, now) {
+export function compare(first, second, now, withheld = []) {
   const rows = first.calls.map((a, i) => {
     const b = second.calls[i], c = now.calls[i], row = { call: i, tool: a.tool };
     if (!a.ok) return { ...row, counted: false, why: 'failed in the watched run too' };
     if (a.shown?.length) return { ...row, counted: false, why: `its answer held your ${a.shown.join(', ')}, so it must differ under the lock` };
+    const names = withheld.filter((k) => a.text.includes(k));
+    if (names.length) return { ...row, counted: false, why: `its answer lists settings the lock withholds (${names.join(', ')})` };
     row.counted = true;
-    if (!c) return { ...row, same: false, why: now.failed ? 'the plugin did not start' : 'the plugin stopped' };
+    if (!c) return { ...row, same: false, why: now.failed && !now.calls.length ? 'the plugin did not start' : 'the plugin stopped' };
     if (!c.ok) return { ...row, same: false, why: c.text.slice(0, 200) || 'error' };
     row.steady = !!b && loose(a.text) === loose(b.text);
     if (row.steady && loose(c.text) !== loose(a.text)) return { ...row, same: false, why: 'different answer: ' + c.text.slice(0, 160) };

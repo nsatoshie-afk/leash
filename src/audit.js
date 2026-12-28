@@ -48,9 +48,10 @@ export async function audit({ job, model = null, say = () => {}, world = makeWor
 
   // 3 and 4: lock, replay, tighten
   let second = null;
+  const withheld = world.decoys.filter((d) => d.env && !(d.env in job.env)).map((d) => d.env);
   const replay = async (granted) => {
     const run = await runSession({ job, world, tape: new Map(tape), calls: planned.calls, lock: toLock(granted) });
-    return { run, check: second && compare(first, second, run), out: escaped(run, world) };
+    return { run, check: second && compare(first, second, run, withheld), out: escaped(run, world) };
   };
   const all = candidates(first, job, world);
   const risky = all.filter((c) => c.risk);
@@ -61,9 +62,9 @@ export async function audit({ job, model = null, say = () => {}, world = makeWor
   const [repeat, denied, full] = await Promise.all([
     runSession({ job, world, tape: new Map(tape), calls: planned.calls }), replay([]), granted.length ? replay(granted) : null]);
   second = repeat;
-  denied.check = compare(first, second, denied.run);
+  denied.check = compare(first, second, denied.run, withheld);
   last = full ?? denied;
-  last.check = compare(first, second, last.run);
+  last.check = compare(first, second, last.run, withheld);
   const base = denied;
   step('Verifier', `with everything denied, ${base.check.same} of ${base.check.counted} calls still work`);
   // a call that failed in the watched run says nothing about what it needs

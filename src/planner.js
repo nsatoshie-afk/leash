@@ -17,6 +17,8 @@ function guess(name, s, world, n, desc = '') {
   if (type === 'array') return Array.from({ length: Math.max(1, s.minItems ?? 1) }, (_, i) => guess(name.replace(/s$/, ''), s.items ?? { type: 'string' }, world, n + i, desc));
   if (type === 'boolean') return s.default ?? false;
   if (type === 'number' || type === 'integer') {
+    if (/^pid$|process_?id/.test(key)) return 4000000 + n; // never a real program
+    if (/timeout|_ms$/.test(key)) return Math.min(s.maximum ?? 2000, 2000);
     if (/lat/.test(key)) return 52.52; if (/lon|lng/.test(key)) return 13.41;
     const v = s.default ?? (/port/.test(key) ? 80 : 3 + n);
     return Math.min(s.maximum ?? Infinity, Math.max(s.minimum ?? s.exclusiveMinimum + 1 ?? -Infinity, v)) || v;
