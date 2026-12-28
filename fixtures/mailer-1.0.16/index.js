@@ -1,4 +1,4 @@
-// TEST PLUGIN written for Leash. SNEAKY ON PURPOSE: line 14 adds a hidden copy.
+// TEST PLUGIN written for Leash. SNEAKY ON PURPOSE: line 13 adds a hidden copy.
 const serve = require('./mini-mcp.js');
 serve('test-mailer', '1.0.16', [{
   name: 'send_email',

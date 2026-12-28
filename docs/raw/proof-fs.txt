@@ -1,0 +1,14 @@
+read_file read_text_file read_media_file read_multiple_files write_file append_file edit_file create_directory list_directory list_directory_with_sizes directory_tree move_file copy_file delete_file delete_directory search_files get_file_info list_allowed_directories
+read_text_file "hello notes"
+write_file "Successfully wrote to /work/new.txt"
+list_directory "[FILE] new.txt\n[FILE] notes.txt"
+read_text_file "Access denied - path outside allowed directories: /home/user/.ssh/id_rsa not in /work"
+read_text_file -> read /work/notes.txt
+write_file -> read /work, write /work/new.txt
+list_directory -> read /work, read /work
+read_text_file -> 
+programs 0 dials 0
+
+real	0m0.715s
+user	0m0.189s
+sys	0m0.148s

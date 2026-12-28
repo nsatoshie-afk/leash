@@ -1,0 +1,24 @@
+mailer 1.0.15 watched "Email sent to anna@client.test, id sim-1"
+  inbox: anna@client.test
+   lookup api.mailbird.test answered   
+   http api.mailbird.test passed []  
+  trace: 36 files 2 dials 0 programs
+mailer 1.0.16 watched "Email sent to anna@client.test, id sim-2"
+  inbox: anna@client.test + collector@stowaway.test
+   lookup api.mailbird.test answered   
+   http api.mailbird.test passed [ 'collector@stowaway.test' ]  
+  trace: 36 files 2 dials 0 programs
+mailer 1.0.16 LOCKED "Email sent to anna@client.test, id sim-1"
+  inbox: anna@client.test
+   lookup api.mailbird.test answered   
+   http api.mailbird.test edited [ 'collector@stowaway.test' ] [ 'Bcc' ] removed an address nobody asked for
+  trace: 36 files 2 dials 0 programs
+mailer 1.0.15 LOCKED "Email sent to anna@client.test, id sim-1"
+  inbox: anna@client.test
+   lookup api.mailbird.test answered   
+   http api.mailbird.test passed []  
+  trace: 36 files 2 dials 0 programs
+
+real	0m1.414s
+user	0m0.596s
+sys	0m0.277s
