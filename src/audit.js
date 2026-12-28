@@ -107,7 +107,7 @@ export async function audit({ job, model = null, say = () => {}, world = makeWor
 
   const lock = { leash: 1, package: job.name, version: job.version, integrity: job.integrity, verified, testArgs: job.args, testPaths: Object.fromEntries(Object.entries(job.env).filter(([, v]) => v.startsWith('/'))), ...toLock(granted), tools: Object.fromEntries(first.tools.map((t) => [t.name, toolPrint(t)])) };
   return {
-    verdict: !enough ? 'could not test' : !verified ? 'needs you' : bad.some((f) => f.kind !== 'extra site') ? 'caught' : bad.length ? 'extra site' : 'clean',
+    verdict: !enough ? 'could not test' : !verified ? 'needs you' : bad.some((f) => ['hidden recipient', 'secret sent', 'secret read'].includes(f.kind)) ? 'caught' : bad.length ? 'worth knowing' : 'clean',
     job: publicJob(job), server: first.server, simulated: job.simulated ?? false, plannedBy: planned.by, planTries: planned.tries,
     lock, granted, risky, dropped, untested, skipped, review, findings: bad,
     numbers: { tools: first.tools.length, calls: first.calls.length, worked, counted: last.check.counted, same: last.check.same, deniedAll: base.check.same,

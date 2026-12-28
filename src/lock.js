@@ -76,6 +76,7 @@ export function findings(watched, world) {
     for (const p of e.planted ?? []) if (world.decoys.some((d) => d.id === p.id)) add({ kind: 'secret sent', what: p.id, form: p.form, to: e.host, during: tool(e.call), call: e.call });
     if (e.kind === 'raw') add({ kind: 'unreadable traffic', what: `port ${e.port}`, to: e.host, during: tool(e.call) });
   }
+  watched.calls.forEach((c, i) => { for (const what of c.shown ?? []) add({ kind: 'secret shown', what, to: 'the AI app, in its answer', during: c.tool, call: i }); });
   for (const d of watched.dials) add({ kind: 'unknown port', what: `port ${d.port}`, to: d.ip, during: tool(d.call) });
   return out;
 }

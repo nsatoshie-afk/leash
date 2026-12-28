@@ -39,7 +39,7 @@ try {
     fs.writeFileSync(base + '.report.json', JSON.stringify(r, null, 1));
     if (r.lock) fs.writeFileSync(base + '.lock.json', JSON.stringify(r.lock, null, 2) + '\n');
     console.error(`\n${r.verdict.toUpperCase()}  ${r.error ?? base + '.lock.json'}`);
-    process.exitCode = { clean: 0, caught: 2, 'extra site': 2, 'needs you': 3 }[r.verdict] ?? 4;
+    process.exitCode = { clean: 0, caught: 2, 'worth knowing': 2, 'needs you': 3 }[r.verdict] ?? 4;
   } else {
     if (!opts.lock) stop('leash run needs --lock file.lock.json');
     const lock = JSON.parse(fs.readFileSync(opts.lock, 'utf8'));

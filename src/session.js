@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { emails } from './inspect.js';
+import { emails, findPlanted } from './inspect.js';
 import { launch } from './sandbox.js';
 import { testServices } from './simulators.js';
 import { isOwn, readTrace } from './trace.js';
@@ -89,7 +89,7 @@ export async function runSession({ job, world, calls, lock = null, tape = null }
       const now = snapshot(dir), changed = changes(disk, now);
       disk = now;
       const text = (r.content ?? []).map((x) => x.text ?? `[${x.type}]`).join('\n');
-      out.calls.push({ tool: p.tool, args: p.args, why: p.why, ok: !r.isError, text: text.slice(0, 4000), changed, ms, delivered: services.inbox.slice(before).map((m) => m.to) });
+      out.calls.push({ tool: p.tool, args: p.args, why: p.why, ok: !r.isError, text: text.slice(0, 4000), changed, ms, shown: findPlanted(text, world.planted.filter((p) => p.kind === 'secret')).map((p) => p.id), delivered: services.inbox.slice(before).map((m) => m.to) });
       if (r.died) { out.died = i; break; }
     }
   } catch (e) {
