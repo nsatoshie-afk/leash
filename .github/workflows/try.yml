@@ -4,11 +4,14 @@ name: live test drive
 on:
   issues:
     types: [opened]
+  workflow_dispatch:
+    inputs:
+      title: { description: 'Same title as an issue, to check the test drive without opening one', default: 'audit: mcp-server-markdown' }
 permissions: {}
 concurrency: { group: try, cancel-in-progress: false }
 jobs:
   audit:
-    if: startsWith(github.event.issue.title, 'audit:')
+    if: startsWith(github.event.issue.title || inputs.title, 'audit:')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions: { contents: read }
@@ -21,7 +24,7 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: test drive
         env:
-          TITLE: ${{ github.event.issue.title }}
+          TITLE: ${{ github.event.issue.title || inputs.title }}
         run: |
           mkdir -p out
           name="$(printf '%s' "${TITLE#audit:}" | tr -d '[:space:]')"
@@ -31,10 +34,12 @@ jobs:
           timeout 480 node bin/leash.js audit "$name" --out out -- /work || true
           report="$(ls out/*.report.json 2>/dev/null | head -1)"
           if [ -n "$report" ]; then node bin/summary.js "$report" > out/answer.md; else echo 'The package could not be downloaded or did not start.' > out/answer.md; fi
+          cat out/answer.md
       - uses: actions/upload-artifact@v4
         with: { name: answer, path: out }
   answer:
     needs: audit
+    if: github.event_name == 'issues'
     runs-on: ubuntu-latest
     permissions: { issues: write }
     steps:
