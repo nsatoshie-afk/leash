@@ -84,5 +84,5 @@ for (const [title, rows] of [['Real plugins from npm', list.filter((r) => !r.sim
     $('#list').append(el);
   }
 }
-$('#foot').innerHTML = 'Built for the Zyrelyx Global AI Hackathon, December 2026. All people, keys and mail in the runs are pretend. Fonts: Bricolage Grotesque and JetBrains Mono, both under the Open Font License.';
+$('#foot').innerHTML = 'Built for the Zyrelyx Global AI Hackathon, December 2026. All people, keys and mail in the runs are pretend. Fonts: Bricolage Grotesque and JetBrains Mono, both under the Open Font License. Not connected to <a href="https://github.com/strongdm/leash">strongdm/leash</a>, a separate project with the same name.';
 document.body.dataset.ready = '1';

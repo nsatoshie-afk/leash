@@ -4,7 +4,9 @@
 
 Leash test-drives an AI plugin with pretend data, writes the smallest lock it can prove, and keeps that lock on while you use it.
 
-<!-- LINKS -->
+**[Open the site](https://nsatoshie-afk.github.io/leash/)** · [Test drives as recorded](results) · [How it is built](docs/ARCHITECTURE.md)
+
+Not connected to [strongdm/leash](https://github.com/strongdm/leash), a separate project that runs coding agents in containers.
 
 ## Try it in 60 seconds (nothing to install)
 
