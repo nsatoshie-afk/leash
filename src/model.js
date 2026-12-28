@@ -40,7 +40,7 @@ export function connectModel(env = process.env) {
           const a = await ask(m, system, user);
           const body = a.text.replace(/<think>[\s\S]*?<\/think>/g, '');
           const from = body.search(/[[{]/), to = Math.max(body.lastIndexOf('}'), body.lastIndexOf(']'));
-          return { value: JSON.parse(body.slice(from, to + 1)), model: a.model };
+          return { value: JSON.parse(body.slice(from, to + 1)), model: a.model, before: errors };
         } catch (e) {
           usage.failed++;
           errors.push(`${m}: ${e.message.slice(0, 160)}`);

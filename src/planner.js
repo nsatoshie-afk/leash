@@ -102,7 +102,7 @@ export async function plan({ tools, world, model, settings = {}, log = () => {} 
     const a = await model.json(SYSTEM, `${worldText(world, settings)}\n\nTools:\n${describe(tools)}${feedback}`);
     if (a.error) { log({ attempt, error: a.error }); if (a.final) break; continue; }
     const { calls, bad } = checkPlan(a.value, tools);
-    log({ attempt, model: a.model, calls: calls.length, rejected: bad });
+    log({ attempt, model: a.model, calls: calls.length, rejected: bad, ...(a.before.length && { failedFirst: a.before }) });
     const missing = tools.filter((t) => !calls.some((c) => c.tool === t.name)).map((t) => t.name);
     if (calls.length && (!bad.length || attempt === 3)) {
       // tools the model left out still get a plain call
@@ -142,6 +142,6 @@ export async function repair({ tools, world, model, settings, failed, log = () =
   failed.forEach((f, i) => {
     if (list[i]?.tool === f.tool && !checkPlan([list[i]], tools).bad.length) fixed.set(f.index, { ...f, args: list[i].args, by: a.model, why: 'corrected after the plugin refused the first try' });
   });
-  log({ model: a.model, asked: failed.length, corrected: fixed.size });
+  log({ model: a.model, asked: failed.length, corrected: fixed.size, ...(a.before.length && { failedFirst: a.before }) });
   return fixed;
 }
