@@ -28,7 +28,7 @@ That is what Leash does. The email to Anna still arrives. The copy doesn't leave
 ## It ran for real
 
 <!-- NUMBERS -->
-**138 of 138 working calls gave the same result under the lock, across 7 test drives of real plugins from npm.** 89 of those calls break without a permission. The other 49 work with everything denied, so they are the easy part. The plugins needed 11 permissions in total. These runs used the fixed test plan, with no AI model. Not in that count: `@modelcontextprotocol/server-memory`, which can't save its notes until you give it a folder.
+**138 of 138 working calls gave the same result under the lock, across 7 test drives of real plugins from npm.** 89 of those calls break without a permission. The other 49 work with everything denied, so they are the easy part. The plugins needed 11 permissions in total. An AI model wrote the test calls in 1 of them. Not in that count: `@modelcontextprotocol/server-memory`, which can't save its notes until you give it a folder.
 <!-- /NUMBERS -->
 
 - Raw proof: [docs/raw](docs/raw), and the command that repeats it: `node proof/mailer.mjs`
