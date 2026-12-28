@@ -13,3 +13,8 @@
 - The official memory plugin needs a folder of its own to work under a lock. Its default place is inside its program folder. We show both runs.
 - We attacked our own gate with 23 disguises, and 18 got past it: `@` written as `\u0040` or `&#64;`, base64 done twice, a key cut in two, and more. All but three are now stopped, plus packed (gzip) requests, and `test/evasion.test.js` keeps it that way. The three left are an address written “x at y”, one split into name and host fields, and one spelled backwards.
 - The site runs the same decision file as the gate.
+
+**Dec 28, 2026, 01:45 to 02:00 UTC. Checked again.**
+- 48 tests pass, and the first proof still holds after the gate was rewritten.
+- The AI path is now tested with a stand-in model on this machine: a plan with mistakes is sent back and corrected, a dead model makes the fixed plan take over, and a model that dislikes a permission can't remove it. No real model has been used in a recorded run yet.
+- First cut of the demo video, 85 seconds, made from the real site and a real terminal run.
