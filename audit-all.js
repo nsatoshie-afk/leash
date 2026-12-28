@@ -29,8 +29,8 @@ for (const p of JSON.parse(fs.readFileSync(new URL('./plugins.json', import.meta
     const r = await audit({ job, model: p.simulated ? null : model, say: (a, t) => console.log(`  ${a.padEnd(10)}${t}`) });
     for (const n of r.notes ?? []) console.log('  note ' + JSON.stringify(n).slice(0, 700));
     console.log(`  => ${r.verdict} ${JSON.stringify(r.numbers ?? r.error)}`);
-    // a run where the model failed never replaces one where it answered
-    if (hadModel && !(r.numbers?.byModel > 0)) { console.log('  kept the earlier run, which an AI model planned'); continue; }
+    // a run where the model failed never replaces an earlier good one
+    if (before?.numbers && !p.simulated && model && !(r.numbers?.byModel > 0)) { console.log('  the model did not answer, so the earlier run is kept'); continue; }
     fs.writeFileSync(file, JSON.stringify({ id, what: p.what, note: p.note, ranAt: new Date().toISOString(), ranOn: process.env.GITHUB_RUN_ID ? 'github run ' + process.env.GITHUB_RUN_ID : 'build machine', ...r }));
   } catch (e) { console.log('  failed: ' + e.message.slice(0, 300)); }
 }

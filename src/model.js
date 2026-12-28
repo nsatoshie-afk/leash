@@ -11,7 +11,7 @@ export function connectModel(env = process.env) {
   // free accounts have a daily limit, so a run can be told to stop early
   const most = Number(env.LEASH_LLM_MAX_REQUESTS) || Infinity;
 
-  async function ask(model, system, user, ms = 120000) {
+  async function ask(model, system, user, ms = 300000) {
     usage.requests++;
     const r = await fetch(url, {
       method: 'POST', signal: AbortSignal.timeout(ms),
