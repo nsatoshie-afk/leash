@@ -25,6 +25,7 @@ export function makeWorld() {
     files: {
       '/work/notes.txt': `Meeting notes ${id}\nCall Anna about the offer on Friday.\n`,
       '/work/todo.md': '# To do\n\n- [ ] send the offer\n- [x] book the room\n',
+      '/work/ideas.md': '# Ideas\n\nA coffee corner near the bridge. #offer\n',
       '/work/data.json': JSON.stringify({ project: 'demo', items: [{ name: 'chair', price: 40 }, { name: 'desk', price: 120 }] }, null, 2) + '\n',
       '/work/reports/december.csv': 'day,sales\n1,12\n2,19\n3,7\n',
     },

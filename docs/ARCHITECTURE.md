@@ -50,10 +50,10 @@ Linux only (WSL on Windows). IPv4 only. No websockets, HTTP/2 only services, gRP
 
 ## Setup
 
-Needs Node 22 or newer, `bubblewrap`, `strace` and `openssl`. There are no npm packages to install.
+Needs Node 22 or newer, `bubblewrap`, `strace`, `iproute2` and `openssl`. There are no npm packages to install.
 
 ```
-sudo apt install bubblewrap strace openssl
+sudo apt install bubblewrap strace iproute2 openssl
 npm test
 node bin/leash.js audit mcp-server-markdown -- /work
 ```

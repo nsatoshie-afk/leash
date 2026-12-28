@@ -18,3 +18,10 @@
 - 48 tests pass, and the first proof still holds after the gate was rewritten.
 - The AI path is now tested with a stand-in model on this machine: a plan with mistakes is sent back and corrected, a dead model makes the fixed plan take over, and a model that dislikes a permission can't remove it. No real model has been used in a recorded run yet.
 - First cut of the demo video, 85 seconds, made from the real site and a real terminal run.
+
+**Dec 28, 2026, 02:00 to 02:15 UTC. A second look by another reviewer session, on a clean machine.**
+- It found that our install line left out `iproute2`. Fixed, and a missing tool is now named in plain words.
+- It pointed out that 49 of the 118 counted calls also work with everything denied. The README and site now show that split.
+- The planner learns from a refusal even without a model: it fixes relative paths and fills a field the plugin turned out to need. On `obsidian-mcp`, 6 of 24 calls worked before and 20 work now. It joins the list as the seventh plugin.
+- `mcp-server-sqlite-npx` could not start: it needs an install script, and we never run those. `@drawio/mcp` and `@modelcontextprotocol/server-pdf` had too few working calls to judge (8 and 4 of 18). `@guanxiong/mcp-server-time` ran clean, but uses no permission, so it adds nothing to the list.
+- All real plugins were run again: 138 of 138, with 89 that need a permission. 51 tests pass.

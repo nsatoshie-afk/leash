@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { audit } from '../src/audit.js';
 import { connectModel } from '../src/model.js';
+import { checkMachine } from '../src/need.js';
 import { fetchPlugin } from '../src/package.js';
 import { run } from '../src/run.js';
 
@@ -27,9 +28,9 @@ for (let i = 0; i < own.length; i++) {
 const [verb, spec] = rest;
 const stop = (m, code = 1) => { console.error(m); process.exit(code); };
 if (!['audit', 'run'].includes(verb) || !spec) stop(HELP, verb ? 1 : 0);
-if (process.platform !== 'linux') stop('Leash needs Linux. On Windows, run it inside WSL.');
 
 try {
+  checkMachine();
   if (verb === 'audit') {
     const job = await fetchPlugin(spec, { args, env: opts.env, bin: opts.bin });
     console.error(`${job.name} ${job.version}`);
@@ -39,6 +40,7 @@ try {
     fs.writeFileSync(base + '.report.json', JSON.stringify(r, null, 1));
     if (r.lock) fs.writeFileSync(base + '.lock.json', JSON.stringify(r.lock, null, 2) + '\n');
     console.error(`\n${r.verdict.toUpperCase()}  ${r.error ?? base + '.lock.json'}`);
+    if (r.stderr?.trim()) console.error('  the plugin said: ' + r.stderr.trim().split('\n').slice(-6).join('\n    '));
     const TYPE = { file: 'folder or file', host: 'website', program: 'program', setting: 'your setting' };
     for (const g of r.granted ?? []) console.error(`  allowed   ${TYPE[g.type]} ${g.name}${g.proof?.[0] ? `. Without it, ${g.proof[0].tool} fails` : ''}`);
     for (const g of r.risky ?? []) console.error(`  your call ${TYPE[g.type]} ${g.name}: it ${g.risk}`);

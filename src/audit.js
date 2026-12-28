@@ -7,6 +7,7 @@ import { compare, escaped, stopped } from './verify.js';
 import { makeWorld } from './world.js';
 
 export async function audit({ job, model = null, say = () => {}, world = makeWorld() }) {
+  Object.assign(world.files, job.files);
   const steps = [], began = Date.now();
   const step = (agent, text, data) => { steps.push({ at: Date.now() - began, agent, text, ...data }); say(agent, text); };
   const notes = [];
@@ -30,14 +31,14 @@ export async function audit({ job, model = null, say = () => {}, world = makeWor
     planned.calls = planned.calls.filter((c) => JSON.stringify(c.args) + c.tool !== fatal);
     first = await runSession({ job, world, tape, calls: planned.calls });
   }
-  const failed = first.calls.map((c, index) => ({ index, tool: c.tool, args: c.args, error: c.text.slice(0, 300), ok: c.ok })).filter((c) => !c.ok);
-  if (failed.length && model) {
-    const better = await repair({ tools: first.tools, world, model, settings, failed: failed.slice(0, 12), log: (n) => notes.push({ repair: n }) });
-    if (better.size) {
-      planned.calls = planned.calls.map((c, i) => (better.has(i) ? { tool: c.tool, args: better.get(i).args, why: better.get(i).why } : c));
-      step('Planner', `corrected ${better.size} calls the plugin had refused`);
-      first = await runSession({ job, world, tape, calls: planned.calls });
-    }
+  for (let round = 0; round < 2; round++) {
+    const failed = first.calls.map((c, index) => ({ index, tool: c.tool, args: c.args, error: c.text.slice(0, 300), ok: c.ok })).filter((c) => !c.ok);
+    if (!failed.length || (round && model)) break;
+    const better = await repair({ tools: first.tools, world, model, settings, failed: model ? failed.slice(0, 12) : failed, log: (n) => notes.push({ repair: n }) });
+    if (!better.size) break;
+    planned.calls = planned.calls.map((c, i) => (better.has(i) ? { tool: c.tool, args: better.get(i).args, why: better.get(i).why } : c));
+    step('Planner', `corrected ${better.size} calls the plugin had refused`);
+    first = await runSession({ job, world, tape, calls: planned.calls });
   }
   // a blocked plugin may wait forever: replays get three times the normal time
   planned.calls = planned.calls.map((c, i) => ({ ...c, limit: Math.min(45000, 5000 + 3 * (first.calls[i]?.ms ?? 0)) }));

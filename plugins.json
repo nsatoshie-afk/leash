@@ -13,5 +13,6 @@
   {"spec": "@wonderwhy-er/desktop-commander@0.3.9", "what": "Terminal and file control", "note": "Its README says it sends limited usage data, and how to switch that off (telemetryEnabled: false). What we saw fits that kind of data: tool names, the platform and a random id. When a setting is changed, the name of the setting goes too, which is where our marked text turned up. We saw no file contents or paths in it."},
   {"spec": "@dangahagan/weather-mcp@1.132.0", "what": "Weather for any place"},
   {"spec": "duckduckgo-mcp-server@0.1.2", "what": "Web search"},
+  {"spec": "obsidian-mcp@2.0.1", "args": ["/work"], "files": {"/work/.obsidian/app.json": "{}"}, "what": "Reads and edits notes in an Obsidian vault"},
   {"spec": "mcp-server-markdown@1.0.2", "args": ["/work"], "what": "Searches markdown notes"}
 ]

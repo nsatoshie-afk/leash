@@ -6,7 +6,14 @@ import { problems } from './schema.js';
 
 const PER_TOOL = 2, MAX_CALLS = 40;
 
+// Note plugins only take markdown files.
 function guess(name, s, world, n, desc = '') {
+  const v = pick(name, s, world, n, desc);
+  if (typeof v !== 'string' || !v.startsWith('/work/')) return v;
+  const said = `${s.description ?? ''} ${desc}`.toLowerCase();
+  return /obsidian|markdown|vault/.test(said) ? v.replace('/work/notes.txt', '/work/ideas.md').replace(/\.txt$/, '.md') : v;
+}
+function pick(name, s, world, n, desc = '') {
   const hint = `${name} ${s.description ?? ''} ${s.format ?? ''}`.toLowerCase(), key = name.toLowerCase();
   if (s.const !== undefined) return s.const;
   if (s.enum) return s.enum[n % s.enum.length];
@@ -59,7 +66,7 @@ export function fixedPlan(tools, world) {
     calls.push({ tool: t.name, args, why: n ? 'second call, in case the behaviour changes' : 'plain call with pretend data' });
   }
   // look first, change second, delete last
-  const rank = (c) => (/delete|remove|clear|reset/.test(c.tool) ? 2 : /creat|write|add|append|edit|move|copy|update/.test(c.tool) ? 1 : 0);
+  const rank = (c) => (/delete|remove|clear|reset/.test(c.tool) ? 2 : /move|rename/.test(c.tool) ? 1.5 : /creat|write|add|append|edit|move|copy|update/.test(c.tool) ? 1 : 0);
   return calls.map((c, i) => [rank(c), i, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]).slice(0, MAX_CALLS);
 }
 
@@ -106,14 +113,31 @@ export async function plan({ tools, world, model, settings = {}, log = () => {} 
   return { by: 'fixed plan', calls: fixed, tries: 3, fellBack: true };
 }
 
+// Without a model, two plain fixes read from the refusal itself: a path that
+// must be relative, and an optional field the plugin turns out to need.
+function plainRepair({ tools, world, failed }) {
+  const fixed = new Map();
+  for (const f of failed) {
+    const props = tools.find((t) => t.name === f.tool)?.inputSchema?.properties ?? {}, error = f.error.toLowerCase();
+    let args = f.args;
+    if (/relative/.test(error)) args = JSON.parse(JSON.stringify(args).replaceAll('"/work/', '"'));
+    for (const [k, s] of Object.entries(props)) {
+      if (!(k in args) && error.includes(k.toLowerCase())) args = { ...args, [k]: guess(k, s, world, f.index % 2, f.tool) };
+    }
+    if (JSON.stringify(args) !== JSON.stringify(f.args) && !checkPlan([{ tool: f.tool, args }], tools).bad.length) fixed.set(f.index, { ...f, args, why: 'corrected after the plugin refused the first try' });
+  }
+  return fixed;
+}
+
 /** After the first run: the model may correct calls the plugin refused. */
 export async function repair({ tools, world, model, settings, failed, log = () => {} }) {
-  if (!model || !failed.length) return new Map();
+  if (!failed.length) return new Map();
+  if (!model) return plainRepair({ tools, world, failed });
   const a = await model.json(SYSTEM.replace('use every tool, twice when its behaviour could change; ', ''),
     `${worldText(world, settings)}\n\nThese calls failed. Return the same number of calls in the same order, corrected so they can work.\n` +
     `${JSON.stringify(failed.map((f) => ({ tool: f.tool, args: f.args, error: f.error })))}\n\nTools:\n${describe(tools.filter((t) => failed.some((f) => f.tool === t.name)))}`);
   const fixed = new Map();
-  if (a.error) { log({ error: a.error }); return fixed; }
+  if (a.error) { log({ error: a.error }); return plainRepair({ tools, world, failed }); }
   const list = Array.isArray(a.value) ? a.value : a.value?.calls ?? [];
   failed.forEach((f, i) => {
     if (list[i]?.tool === f.tool && !checkPlan([list[i]], tools).bad.length) fixed.set(f.index, { ...f, args: list[i].args, why: 'corrected after the plugin refused the first try' });

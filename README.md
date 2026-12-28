@@ -26,7 +26,7 @@ That is what Leash does. The email to Anna still arrives. The copy doesn't leave
 ## It ran for real
 
 <!-- NUMBERS -->
-**118 of 118 working calls gave the same result under the lock, across 6 test drives of real plugins from npm.** They needed 10 permissions in total. These runs used the fixed test plan, with no AI model. Not in that count: `@modelcontextprotocol/server-memory`, which can't save its notes until you give it a folder.
+**138 of 138 working calls gave the same result under the lock, across 7 test drives of real plugins from npm.** 89 of those calls break without a permission. The other 49 work with everything denied, so they are the easy part. The plugins needed 11 permissions in total. These runs used the fixed test plan, with no AI model. Not in that count: `@modelcontextprotocol/server-memory`, which can't save its notes until you give it a folder.
 <!-- /NUMBERS -->
 
 - Raw proof: [docs/raw](docs/raw), and the command that repeats it: `node proof/mailer.mjs`
@@ -37,7 +37,7 @@ The email plugin in the proof is our own copycat, labelled as a test plugin. It 
 
 ## How it works
 
-1. **Planner** reads the tool list and writes realistic test calls. An AI model writes them, code checks them.
+1. **Planner** reads the tool list and writes realistic test calls. An AI model writes them when a key is set, otherwise a fixed plan does. Code checks them, and a refused call is corrected and tried again.
 2. **Watcher** runs the plugin in a sealed box and records files, programs, sites and the content of each request.
 3. **Locksmith** starts from “deny everything” and keeps a permission only if a normal call breaks without it.
 4. **Verifier** replays the calls in a new box under the lock. Results must match and nothing extra may leave.
@@ -49,11 +49,11 @@ The AI writes tests and asks questions. It never decides what is allowed. More i
 Linux, or Ubuntu inside Windows (WSL), with Node 22 or newer:
 
 ```
-sudo apt install bubblewrap strace openssl
+sudo apt install bubblewrap strace iproute2 openssl
 node bin/leash.js audit mcp-server-markdown -- /work
 ```
 
-That writes a report and a lock file. Then put this in your AI app's plugin settings, with your real folder:
+If a tool is missing, the command names it. This writes a report and a lock file. Then put this in your AI app's plugin settings, with your real folder:
 
 ```
 node bin/leash.js run --lock mcp-server-markdown-1.0.2.lock.json mcp-server-markdown -- /home/you/notes
