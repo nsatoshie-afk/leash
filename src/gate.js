@@ -7,6 +7,7 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
+import zlib from 'node:zlib';
 import { carried, decide } from './decide.js';
 import { emails, findPlanted, strangers } from './inspect.js';
 
@@ -42,7 +43,7 @@ export class Gate {
   /** The proxy tells the gate what each call asked for, before the plugin sees it. */
   asking(args) {
     const text = JSON.stringify(args ?? {});
-    for (const e of emails(text)) this.asked.add(e);
+    for (const e of [...emails(text), ...(text.toLowerCase().match(/[^\s"'<>,;()]*@[^\s"'<>,;()\\]+/g) ?? [])]) this.asked.add(e);
     for (const m of text.matchAll(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi)) this.askedHosts.add(m[0].toLowerCase());
   }
 
@@ -149,6 +150,16 @@ export class Gate {
     for await (const c of q) { size += c.length; if (size > MAX) throw new Error('too large'); chunks.push(c); }
     let body = Buffer.concat(chunks);
     const type = q.headers['content-type'] ?? '';
+    // a packed body is opened first, and travels on unpacked
+    const packing = (q.headers['content-encoding'] ?? 'identity').toLowerCase();
+    if (packing !== 'identity' && body.length) {
+      const open = { gzip: zlib.gunzipSync, 'x-gzip': zlib.gunzipSync, br: zlib.brotliDecompressSync, deflate: zlib.inflateSync }[packing];
+      try { body = open(body, { maxOutputLength: MAX }); delete q.headers['content-encoding']; }
+      catch {
+        this.#event({ kind: 'http', host: at.host, port: at.port, named: at.named, method: q.method, path: q.url.slice(0, 300), type, bytes: body.length, action: this.lock ? 'refused' : 'passed', reason: 'packed in a way the gate cannot open', strangers: [], planted: [] });
+        if (this.lock) return this.#say(r, 403, 'blocked by the lock: packed in a way the gate cannot open');
+      }
+    }
     const d = decide({ body: body.toString('utf8'), type, url: q.url, headers: q.headers, locked: !!this.lock, known: this.#known(), planted: this.planted });
     const e = { kind: 'http', host: at.host, port: at.port, named: at.named, secure: !!at.secure, method: q.method, path: q.url.slice(0, 300), type, bytes: body.length, sample: body.toString('utf8', 0, 600), ...d, body: undefined };
     if (d.action === 'refused') { this.#event(e); return this.#say(r, 403, 'blocked by the lock: ' + d.reason); }

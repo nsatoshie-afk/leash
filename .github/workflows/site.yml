@@ -1,0 +1,61 @@
+# Test-drives every plugin in plugins.json on a fresh GitHub machine, then puts
+# the recorded results on the site. The AI key is only visible to one step.
+name: audits and site
+on:
+  workflow_dispatch:
+    inputs:
+      fresh: { description: Run the test drives again, type: boolean, default: true }
+  push:
+    branches: [main]
+    paths: ['site/**', 'results/**', 'src/**', 'build-site.js', '.github/workflows/site.yml']
+permissions:
+  contents: read
+concurrency: { group: site, cancel-in-progress: false }
+jobs:
+  audit:
+    if: github.event_name == 'workflow_dispatch' && inputs.fresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap strace openssl
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: node audit-all.js --out results
+        env:
+          LEASH_LLM_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with: { name: results, path: results }
+  save:
+    needs: audit
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: results, path: results }
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node build-site.js
+          git add results README.md site
+          git diff --cached --quiet || git commit -m "Results of run $GITHUB_RUN_ID"
+          git push
+  publish:
+    needs: [audit, save]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.page.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node build-site.js
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: page
+        uses: actions/deploy-pages@v4

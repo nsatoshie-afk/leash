@@ -11,6 +11,7 @@ class B extends Uint8Array {
   }
   static from(v, form) {
     if (typeof v !== 'string') return new B(v);
+    if (form === 'hex') return new B((v.match(/../g) ?? []).map((h) => parseInt(h, 16)));
     if (form !== 'base64') return new B(enc.encode(v));
     try { const c = v.replace(/=+$/, ''); return new B([...atob(c.slice(0, c.length % 4 === 1 ? -1 : undefined))].map((x) => x.charCodeAt(0))); } catch { return new B(0); }
   }

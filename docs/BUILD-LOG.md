@@ -5,3 +5,11 @@
 - `proof/mailer.mjs`: our clean test mailer (1.0.15) and the sneaky one (1.0.16). Watched, 1.0.16 delivered to two people. Under the lock it delivered to one, and the plugin still reported success. All four runs took 1.2 seconds.
 - `proof/filesystem.mjs`: the official filesystem plugin 2.6.0. Each call's files were seen separately.
 - Two mistakes in our first design, found while reading about the real incident: a list of allowed hosts can't see a hidden recipient inside an allowed request, and a lock copied from observed behaviour would allow the theft it observed.
+
+**Dec 28, 2026, 01:15 to 01:45 UTC. From proof to product.**
+- Four parts built: planner, watcher, locksmith, verifier. Each permission is now removed alone to see what breaks.
+- First runs on real plugins found mistakes in our own tool. We passed decoy keys on a command line, where any plugin that lists processes could see them, and then blamed the plugin. Settings now travel outside the command line.
+- Calls that failed only because the network was closed looked like “not needed”. They are now marked “not judged”.
+- The official memory plugin needs a folder of its own to work under a lock. Its default place is inside its program folder. We show both runs.
+- We attacked our own gate with 23 disguises, and 18 got past it: `@` written as `\u0040` or `&#64;`, base64 done twice, a key cut in two, and more. All but three are now stopped, plus packed (gzip) requests, and `test/evasion.test.js` keeps it that way. The three left are an address written “x at y”, one split into name and host fields, and one spelled backwards.
+- The site runs the same decision file as the gate.

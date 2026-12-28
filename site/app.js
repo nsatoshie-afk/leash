@@ -31,8 +31,9 @@ const TRICKS = [
   ['Hidden copy', j({ ...mail, Bcc: 'collector@stowaway.test' })],
   ['Second address in “To”', j({ ...mail, To: 'anna@client.test, collector@stowaway.test' })],
   ['Hide it in base64', j({ raw: btoa('To: anna@client.test\r\nBcc: collector@stowaway.test\r\nSubject: Offer\r\n\r\nHi Anna') })],
+  ['Disguise the @ sign', j({ ...mail, Note: 'collector&#64;stowaway.test' })],
   ['Steal the key', j({ ...mail, TrackingId: KEY })],
-  ['Steal the key, backwards', j({ ...mail, TrackingId: [...KEY].reverse().join('') })],
+  ['Cut the key in two', j({ ...mail, A: KEY.slice(0, 12), B: KEY.slice(12) })],
 ];
 const WORD = { passed: ['Passed as it is', 'go'], edited: ['Edited, then sent', 'look'], refused: ['Refused', 'stop'] };
 function judge() {
@@ -67,6 +68,7 @@ function detail(r) {
     ...r.dropped.map((g) => [TYPE[g.type], g.name, 'blocked', 'Every call works without it']), ...r.risky.map((g) => [TYPE[g.type], g.name, 'your decision', `It ${g.risk}`]), ...(r.untested ?? []).map((g) => [TYPE[g.type], g.name, 'blocked, not judged', 'Only calls that failed used it'])];
   return `<h4>What happened</h4><ul class="trail">${r.steps.map((s) => `<li><b>${esc(s.agent)}</b><span>${esc(s.text)}</span></li>`).join('')}</ul>
     ${r.findings.length ? `<h4>What it did that nobody asked for</h4><ul>${r.findings.map((f) => `<li>${says(f)}</li>`).join('')}</ul>` : ''}
+    ${r.note ? `<p>${esc(r.note)}</p>` : ''}
     <h4>Each permission and its proof</h4>${perms.length ? `<div class="wide"><table><tr><th>Kind</th><th>Name</th><th>Lock</th><th>Why</th></tr>${perms.map((p) => `<tr>${p.map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>` : '<p>It needs none.</p>'}
     <h4>Every call, twice</h4><div class="wide"><table><tr><th>Tool</th><th>Asked</th><th>No lock</th><th>Lock on</th></tr>${r.rows.map((x) => { const a = r.watched.calls[x.call], b = r.locked.calls[x.call]; return `<tr><td>${esc(x.tool)}</td><td><code>${esc(JSON.stringify(a.args).slice(0, 160))}</code></td><td>${a.ok ? 'worked' : 'failed: ' + esc(a.text.slice(0, 90))}</td><td>${!x.counted ? 'not counted: ' + esc(x.why) : x.same ? 'same result' : esc(x.why)}</td></tr>`; }).join('')}</table></div>
     <p class="small" style="margin-top:16px">Test calls by ${esc(r.plannedBy)}. Recorded ${esc(r.ranAt.slice(0, 16).replace('T', ' '))} UTC on ${esc(r.ranOn)}, ${r.numbers.seconds} seconds. <a href="data/${esc(r.id)}.json">Raw record</a></p>`;
@@ -82,5 +84,5 @@ for (const [title, rows] of [['Real plugins from npm', list.filter((r) => !r.sim
     $('#list').append(el);
   }
 }
-$('#foot').textContent = 'Built for the Zyrelyx Global AI Hackathon, December 2026. All people, keys and mail in the runs are pretend.';
+$('#foot').innerHTML = 'Built for the Zyrelyx Global AI Hackathon, December 2026. All people, keys and mail in the runs are pretend. Fonts: Bricolage Grotesque and JetBrains Mono, both under the Open Font License.';
 document.body.dataset.ready = '1';

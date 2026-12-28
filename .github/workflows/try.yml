@@ -1,0 +1,46 @@
+# Open an issue titled "audit: some-npm-package" and the test drive runs live.
+# No secret is given to this job, and the plugin can't reach the GitHub token.
+name: live test drive
+on:
+  issues:
+    types: [opened]
+permissions: {}
+concurrency: { group: try, cancel-in-progress: false }
+jobs:
+  audit:
+    if: startsWith(github.event.issue.title, 'audit:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap strace openssl
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: test drive
+        env:
+          TITLE: ${{ github.event.issue.title }}
+        run: |
+          mkdir -p out
+          name="$(printf '%s' "${TITLE#audit:}" | tr -d '[:space:]')"
+          if ! printf '%s' "$name" | grep -qE '^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*(@[0-9][0-9A-Za-z.-]*)?$'; then
+            echo 'That does not look like an npm package name. Example title: audit: mcp-server-markdown' > out/answer.md; exit 0
+          fi
+          timeout 480 node bin/leash.js audit "$name" --out out -- /work || true
+          report="$(ls out/*.report.json 2>/dev/null | head -1)"
+          if [ -n "$report" ]; then node bin/summary.js "$report" > out/answer.md; else echo 'The package could not be downloaded or did not start.' > out/answer.md; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: answer, path: out }
+  answer:
+    needs: audit
+    runs-on: ubuntu-latest
+    permissions: { issues: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: answer, path: out }
+      - run: gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file out/answer.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
